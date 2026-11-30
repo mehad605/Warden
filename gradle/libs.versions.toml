@@ -1,5 +1,5 @@
 [versions]
-agp = "8.7.2"
+agp = "9.5.3"
 fragmentKtx = "1.8.9"
 kotlin = "1.9.24"
 coreKtx = "1.13.1"
