@@ -52,7 +52,7 @@ class KeywordBlockerEngineCharacterizationTest {
                 rootNodeProvider = { rootNodeProvider?.invoke() },
                 pressHome = { homePressCount++ },
                 showToast = { toasts.add(it) },
-                onWebsiteBlocked = { redirectedSites.add(it) },
+                onWebsiteBlocked = { domain, _ -> redirectedSites.add(domain) },
                 engine = BlockingDecisionEngine(),
                 graceController = GracePeriodController(Handler(Looper.getMainLooper())),
                 clock = clock,

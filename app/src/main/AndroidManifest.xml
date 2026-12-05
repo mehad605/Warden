@@ -2,6 +2,20 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
 
+    <!-- Used strictly for the loopback-only (127.0.0.1) local block page server so browsers can
+         render "You can't access this site" directly inside the browser. Zero external traffic. -->
+    <uses-permission android:name="android.permission.INTERNET" />
+
+    <!-- Lets Warden check whether the foreground app is a web browser so blocked websites
+         redirect inside that browser without requesting QUERY_ALL_PACKAGES. -->
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <category android:name="android.intent.category.BROWSABLE" />
+            <data android:scheme="http" />
+        </intent>
+    </queries>
+
     <application
         android:name=".Warden"
         android:allowBackup="true"

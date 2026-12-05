@@ -10,7 +10,7 @@
 
 **A strict, completely offline blocker for Android.**
 
-Warden blocks distracting words across your apps and permanently blocks adult and custom websites, with no accounts, no cloud, and no internet permission.
+Warden blocks distracting words across your apps and permanently blocks adult and custom websites, with no accounts, no cloud, and zero external network traffic.
 
 [**Download Latest APK**](https://github.com/mehad605/Warden/releases/latest) · [Screenshots](#how-it-looks) · [Read Before Installing](#read-this-before-installing) · [Setup](#how-to-install) · [Privacy & Liability](#privacy--use-at-your-own-risk)
 
@@ -25,7 +25,7 @@ Most phone blockers are too easy to switch off the second you get bored or tempt
 - **Blocked words and phrases across apps:** Pick specific words or multi-word phrases (like `shorts`, `reels`, or `trending`). Choose **Exact word** (blocks `magi` without touching `magic`) or **Anywhere** (catches a word even inside longer text). When a match shows up on screen, Warden sends you back to your home screen.
 - **Safe phrases for exceptions:** Add phrases like `basketball shorts` or common work terms so legitimate pages do not get interrupted.
 - **Grace window (0 to 5 seconds):** Gives you a couple of seconds (2s by default) before Warden closes an app on a keyword match, so a word flashing by while scrolling does not kick you out right away.
-- **Permanent website blocking:** Ships with a built-in list of 46,000+ adult domains, plus you can create your own lists (like Social Media or Gaming) and add any URLs you want. Once a website is on any list, it stays active permanently and cannot be turned off or deleted inside the app. Trying to open a blocked site redirects right away to a local **"You can't access this site"** page.
+- **Permanent website blocking:** Ships with a built-in list of 46,000+ adult domains, plus you can create your own lists (like Social Media or Gaming) and add any URLs you want. Once a website is on any list, it stays active permanently and cannot be turned off or deleted inside the app. Trying to open a blocked site redirects right inside your browser to a local **"You can't access this site"** page.
 - **Settings password & anti-uninstall lock:** Lock pausing keyword blocking, deleting words, or changing security settings behind a local password. You can also turn on Device Admin anti-uninstall protection so you cannot casually remove the app in a weak moment.
 - **Offline backups:** Export your rules to a local JSON file and import them back later without losing existing rules.
 
@@ -72,7 +72,7 @@ Please take a minute to read this before you install Warden. The whole point of 
 
 ## Privacy & Use at Your Own Risk
 
-- **Completely offline:** Warden does not even ask for Android's `INTERNET` permission. There is no server, no account, no ads, and no analytics.
+- **Completely offline:** Warden has no server, no account, no ads, and no analytics, and never sends anything over the internet. Android's `INTERNET` permission is only used locally on `127.0.0.1` so your browser can show the local block page inside the browser.
 - **Screen text stays on your phone:** Accessibility permission is only used in memory on your device to check for your blocked words and domains. Nothing is recorded, logged, or uploaded anywhere.
 - **No warranty and zero liability:** Warden is free, open-source software provided "as is". By installing or using it, you agree to the full [Privacy Policy & Terms of Use](PRIVACY.md) and accept that you are using it completely at your own risk. I am not legally liable for lockouts, difficulty uninstalling, interrupted forms or applications, missed deadlines, lost data, or anything else that happens to your phone or accounts.
 

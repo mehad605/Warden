@@ -4,14 +4,15 @@ A plain breakdown of what happens on your phone when Warden is running.
 
 ## Accessibility Service
 
-Warden runs as an Android Accessibility Service (`WardenService`) completely offline with zero internet permissions. Whenever the active app window changes or updates, Warden inspects the visible text on screen in memory and discards it right away.
+Warden runs as an Android Accessibility Service (`WardenService`) completely offline on your phone. Whenever the active app window changes or updates, Warden inspects the visible text on screen in memory and discards it right away.
 
 ## Permanent Website Blocking
 
 Website checks run first and stay active even if keyword blocking is paused:
 
 - Warden loads the built-in adult domain list (46,725 domains) plus any custom lists you added.
-- When a blocked domain appears in a browser or app window, Warden steps the browser back and opens its local block screen (`warden://blocked` - **"You can't access this site"**).
+- When a blocked domain appears in a browser (Chrome, Brave, Firefox, Edge, Samsung Internet, Opera, etc.), Warden redirects that browser straight to a local loopback (`127.0.0.1`) HTML block page showing **"You can't access this site"** right inside the browser.
+- If a blocked domain appears inside a non-browser app, Warden falls back to its built-in local block screen.
 - Website blocks have zero grace delay and cannot be disabled or removed inside the app.
 
 ## Keyword & Phrase Blocking

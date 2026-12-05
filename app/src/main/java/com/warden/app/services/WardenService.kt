@@ -1,6 +1,8 @@
 package com.warden.app.services
 
 import android.accessibilityservice.AccessibilityService
+import android.content.ActivityNotFoundException
+import android.content.Intent
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
@@ -10,6 +12,8 @@ import com.warden.app.core.platform.CrashLogger
 import com.warden.app.feature.blocker.service.AccessibilityNodeScanner
 import com.warden.app.feature.blocker.service.BlockAlertPresenter
 import com.warden.app.feature.blocker.service.BlockerCoordinator
+import com.warden.app.feature.websites.service.BrowserRedirectHelper
+import com.warden.app.feature.websites.service.LocalBlockPageServer
 import com.warden.app.feature.websites.ui.BlockedSiteActivity
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -37,6 +41,7 @@ class WardenService : AccessibilityService() {
 
     private var alertPresenter: BlockAlertPresenter? = null
     private var coordinator: BlockerCoordinator? = null
+    private val localBlockPageServer = LocalBlockPageServer()
     private var lastContentEventPackage: String? = null
     private var lastContentEventUptimeMs: Long = 0L
 
@@ -55,6 +60,10 @@ class WardenService : AccessibilityService() {
             )
         coordinator = activeCoordinator
 
+        // Pre-bind the loopback-only (127.0.0.1) block page server off the main thread for < 3ms browser loads.
+        serviceScope.launch(Dispatchers.IO) {
+            localBlockPageServer.ensureStartedAndGetUrl()
+        }
         // Websites are permanently enforced: load the shared 46k domain set once off the main thread.
         serviceScope.launch {
             val builtinSet = container.pornDomainRepository.loadBuiltinDomainSet()
@@ -96,6 +105,7 @@ class WardenService : AccessibilityService() {
 
     override fun onDestroy() {
         mainHandler.removeCallbacksAndMessages(null)
+        localBlockPageServer.stop()
         coordinator?.shutdown()
         coordinator = null
         alertPresenter?.shutdown()
@@ -105,25 +115,42 @@ class WardenService : AccessibilityService() {
         super.onDestroy()
     }
 
-    private fun redirectToBlockedSitePage(domain: String) {
+    private fun redirectToBlockedSitePage(
+        domain: String,
+        sourcePackage: String,
+    ) {
+        val localUrl = localBlockPageServer.ensureStartedAndGetUrl()
+        val inBrowserIntent =
+            localUrl?.let { BrowserRedirectHelper.createInBrowserBlockIntent(this, sourcePackage, it) }
         mainHandler.post {
             performGlobalAction(GLOBAL_ACTION_BACK)
             mainHandler.postDelayed(
-                { launchBlockedSiteActivity(domain) },
+                { launchBlockDestination(inBrowserIntent, domain) },
                 REDIRECT_LAUNCH_DELAY_MS,
             )
         }
     }
 
-    private fun launchBlockedSiteActivity(domain: String) {
-        try {
-            startActivity(BlockedSiteActivity.createIntent(this, domain))
-        } catch (_: SecurityException) {
-            performGlobalAction(GLOBAL_ACTION_HOME)
-        } catch (_: IllegalStateException) {
-            performGlobalAction(GLOBAL_ACTION_HOME)
-        }
+    private fun launchBlockDestination(
+        inBrowserIntent: Intent?,
+        domain: String,
+    ) {
+        if (inBrowserIntent != null && tryStartActivity(inBrowserIntent)) return
+        if (tryStartActivity(BlockedSiteActivity.createIntent(this, domain))) return
+        performGlobalAction(GLOBAL_ACTION_HOME)
     }
+
+    private fun tryStartActivity(intent: Intent): Boolean =
+        try {
+            startActivity(intent)
+            true
+        } catch (_: ActivityNotFoundException) {
+            false
+        } catch (_: SecurityException) {
+            false
+        } catch (_: IllegalStateException) {
+            false
+        }
 
     private fun startEventWorker(
         activeCoordinator: BlockerCoordinator,
