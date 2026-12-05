@@ -1,30 +1,20 @@
 # Warden Documentation
 
-Welcome to the Warden documentation index.
+Index of user guides and developer notes for Warden.
 
----
+## For Users
 
-## User & Feature Guides
+- [Privacy Policy & Terms of Use](../PRIVACY.md) - Offline privacy details, real-world risks, and liability disclaimer
+- [How Warden Works](how-it-works.md) - How keyword matching, safe phrases, permanent website redirects, and self-protection work
+- [Anti-Uninstall Protection](anti-uninstall.md) - Device Admin lock, settings guard, and recovery info
+- [Settings & Backup Reference](configuration.md) - Every setting, default value, password rule, and offline JSON backups
 
-| Document | What you'll learn |
-|---|---|
-| [How It Works](how-it-works.md) | Accessibility pipeline, regex + whitelist matching, grace period, self-protection, `StateFlow` settings sync |
-| [AI Gatekeeper](ai-gatekeeper.md) | Adversarial Gemini adjudication, local validation rules, screenshot proof, credibility score (`noCount`) |
-| [Anti-Uninstall](anti-uninstall.md) | Device Administrator lock, accessibility deactivation guard, 180-second activation grace window |
-| [Configuration](configuration.md) | All persisted settings, defaults, password rules, and merge-safe export/import |
+## For Developers
 
-## Architecture & Developer Guides
-
-| Document | What you'll learn |
-|---|---|
-| [Developer Guide](../DEVELOPERS.md) | Technical overview, build/test commands, quality gates, and upgrade invariants |
-| [Architecture](ARCHITECTURE.md) | Layered architecture, package map, data flows, and runtime footprint |
-| [How-To Recipes](HOW_TO.md) | Step-by-step recipes for adding a setting, feature, screen, dependency, or replacing the AI backend |
-| [Architecture Decision Records](adr/) | Why major engineering choices were made |
-| [Dependencies](DEPENDENCIES.md) | Every production dependency, its justification, and size budget |
-| [Releasing](RELEASING.md) | Deterministic versioning, dry runs, signing key rotation, and rollback |
-| [GitHub Repo Settings](GITHUB_REPO_SETTINGS.md) | Branch/tag rulesets, `release` environment, and security controls |
-
-## Contributing
-
-See [CONTRIBUTING.md](../CONTRIBUTING.md) for local setup, code style checks, and PR guidelines.
+- [Developer Guide](../DEVELOPERS.md) - Local build, lint/test commands, and project layout
+- [Architecture](ARCHITECTURE.md) - Package structure and data flows
+- [How-To Notes](HOW_TO.md) - Recipes for extending features and settings
+- [Architecture Decision Records](adr/) - Notes behind major design choices
+- [Dependencies](DEPENDENCIES.md) - Libraries used in the app
+- [Releasing](RELEASING.md) - Versioning and release steps
+- [Contributing](../CONTRIBUTING.md) - Code style checks and PR guidelines

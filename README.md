@@ -3,93 +3,98 @@
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/warden-logo-dark.svg" />
   <source media="(prefers-color-scheme: light)" srcset="docs/assets/warden-logo-light.svg" />
-  <img alt="Warden Logo" src="docs/assets/warden-logo-light.svg" width="128" />
+  <img alt="Warden Logo" src="docs/assets/warden-logo-light.svg" width="112" />
 </picture>
 
 # Warden
 
-**Take your attention back. A strict, private focus guardian for Android.**
+**A strict, completely offline blocker for Android.**
 
-Warden watches for distracting keywords across your phone and sends you straight back to the home screen before a quick check turns into an hour of doomscrolling. Need a temporary pass? You'll have to convince an adversarial **Gemini AI Gatekeeper** whose default answer is **NO**.
+Warden blocks distracting words across your apps and permanently blocks adult and custom websites, with no accounts, no cloud, and no internet permission.
 
-[![Release](https://github.com/mehad605/Warden/actions/workflows/release.yml/badge.svg)](https://github.com/mehad605/Warden/actions/workflows/release.yml)
-[![CI](https://github.com/mehad605/Warden/actions/workflows/ci.yml/badge.svg)](https://github.com/mehad605/Warden/actions/workflows/ci.yml)
-[![Android](https://img.shields.io/badge/Android-8.0%2B%20(API%2026)-4355B5.svg)](https://github.com/mehad605/Warden/releases/latest)
-[![License: MIT](https://img.shields.io/badge/License-MIT-4DD8C8.svg)](LICENSE)
-
-[**Download Latest APK**](https://github.com/mehad605/Warden/releases/latest) · [How It Works](#how-warden-protects-your-focus) · [Quick Setup](#installation--setup) · [Privacy](#privacy-first) · [Emergency Uninstall](#emergency-uninstall) · [**For Developers →**](DEVELOPERS.md)
+[**Download Latest APK**](https://github.com/mehad605/Warden/releases/latest) · [Screenshots](#how-it-looks) · [Read Before Installing](#read-this-before-installing) · [Setup](#how-to-install) · [Privacy & Liability](#privacy--use-at-your-own-risk)
 
 </div>
 
 ---
 
-## Why Warden?
+## What Warden Does
 
-Most blockers are too easy to switch off the second an impulse hits. Warden is built to actually hold the line:
+Most phone blockers are too easy to switch off the second you get bored or tempted. I built Warden to be strict enough that you cannot just tap a toggle and walk around it.
 
-- **Instant Keyword Shield** — Flag words or topics that pull you off track (like `shorts`, `reels`, or `trending`). Whenever they appear on screen in any app, Warden steps in and returns you home.
-- **Smart Whitelist Exceptions** — Add safe phrases (like `"basketball shorts"`) so you never get interrupted while doing real work.
-- **Grace Period Re-Check** — Set a 0–5 second grace window (2 seconds by default) so brief, accidental mentions don't kick you out—only lingering distractions do.
-- **Adversarial AI Gatekeeper** — Want a temporary app exemption or a short pause? Write a genuine justification (and optionally attach a screenshot as proof) to Gemini. Low-effort excuses get rejected, and repeated rejections make future approvals even harder.
-- **Anti-Uninstall & Self-Protection** — Optional Device Administrator lock paired with system-settings guards stops impulsive Force Stops, Clear Data taps, Accessibility revocations, and quick uninstalls.
-- **Password-Locked Rules** — Lock keyword removal, grace-period edits, and Anti-Uninstall behind a strong local password.
-- **Safe Backup & Restore** — Export your setup to JSON (with an opt-in choice for sensitive credentials) and merge backups back in without weakening your active rules.
-- **Ultra-Light Footprint** — ~1.5 MB APK, zero background polling, zero native bloat, built to stay fast and quiet even on 4 GB RAM phones.
+- **Blocked words and phrases across apps:** Pick specific words or multi-word phrases (like `shorts`, `reels`, or `trending`). Choose **Exact word** (blocks `magi` without touching `magic`) or **Anywhere** (catches a word even inside longer text). When a match shows up on screen, Warden sends you back to your home screen.
+- **Safe phrases for exceptions:** Add phrases like `basketball shorts` or common work terms so legitimate pages do not get interrupted.
+- **Grace window (0 to 5 seconds):** Gives you a couple of seconds (2s by default) before Warden closes an app on a keyword match, so a word flashing by while scrolling does not kick you out right away.
+- **Permanent website blocking:** Ships with a built-in list of 46,000+ adult domains, plus you can create your own lists (like Social Media or Gaming) and add any URLs you want. Once a website is on any list, it stays active permanently and cannot be turned off or deleted inside the app. Trying to open a blocked site redirects right away to a local **"You can't access this site"** page.
+- **Settings password & anti-uninstall lock:** Lock pausing keyword blocking, deleting words, or changing security settings behind a local password. You can also turn on Device Admin anti-uninstall protection so you cannot casually remove the app in a weak moment.
+- **Offline backups:** Export your rules to a local JSON file and import them back later without losing existing rules.
 
 ---
 
-## Installation & Setup
+## How It Looks
 
-1. Download **`Warden-vX.Y.Z.apk`** from [**GitHub Releases**](https://github.com/mehad605/Warden/releases/latest).
-   - *(Optional)* Download `SHA256SUMS.txt` and verify integrity: `sha256sum -c SHA256SUMS.txt`.
-2. Install the APK on any Android **8.0 (API 26)** or newer device.
-3. Open **Warden**, accept the terms, and enable **Warden** in **Settings → Accessibility**.
-4. Add your blocked keywords, optional whitelist phrases, and set a configuration password.
-5. *(Optional)* Add a free [Google AI Studio](https://aistudio.google.com/app/apikey) Gemini API key to enable the AI Gatekeeper, and turn on **Anti-Uninstall Protection** once you're happy with your rules.
-
-> **Heads Up:** Once Anti-Uninstall Protection is turned on, Warden intentionally makes it hard to disable or uninstall itself in the heat of the moment. Read [Emergency Uninstall](#emergency-uninstall) before enabling it.
-
----
-
-## Privacy First
-
-- **100% offline keyword scanning:** Everything on your screen stays on your phone—never recorded, never uploaded.
-- **Zero analytics, ads, or trackers:** Warden has no backend server and collects zero telemetry.
-- **Direct-to-Gemini AI only when you ask:** The app only touches the internet when you explicitly configure your own Gemini API key and submit a Gatekeeper request (or refresh the model list), communicating directly with `generativelanguage.googleapis.com` over HTTPS.
+<div align="center">
+<table>
+  <tr>
+    <td align="center"><img src="docs/assets/screenshots/dashboard.png" alt="Warden unified dashboard" width="210" /><br /><sub>Unified Dashboard</sub></td>
+    <td align="center"><img src="docs/assets/screenshots/websites.png" alt="Permanent website lists" width="210" /><br /><sub>Permanent Website Lists</sub></td>
+    <td align="center"><img src="docs/assets/screenshots/blocked-site.png" alt="Local blocked site page" width="210" /><br /><sub>Local Block Screen</sub></td>
+    <td align="center"><img src="docs/assets/screenshots/security.png" alt="Security and backups" width="210" /><br /><sub>Locks &amp; Backups</sub></td>
+  </tr>
+</table>
+</div>
 
 ---
 
-## Guides
+## Read This Before Installing
 
-- [How the Blocker Works](docs/how-it-works.md) — Keyword matching, whitelist masking, grace period, and self-protection
-- [AI Gatekeeper Guide](docs/ai-gatekeeper.md) — Validation rules, proof requirements, and credibility score (`noCount`)
-- [Anti-Uninstall Protection](docs/anti-uninstall.md) — Device Admin lock and 3-minute activation grace window
-- [Configuration Reference](docs/configuration.md) — Every setting, default, and merge-safe backup format
+Please take a minute to read this before you install Warden. The whole point of this app is that it is strict and hard to bypass, and that comes with real trade-offs:
+
+1. **Blocked words work everywhere on your phone, not just social media.**
+   If you block a common or broad word and that word happens to show up somewhere important, Warden will still kick you out of that screen. For example, if you are filling out a job application, a university or government form, a medical questionnaire, a banking page, or reading a work email and one of your blocked words appears on the page (like a form asking for "sex" or a word matching a broad "Anywhere" rule), Warden can close the page right in the middle of what you are doing.
+   - **Tip:** Be picky with the words you block, prefer **Exact word** over **Anywhere** unless you really need it, add **Safe Phrases** for legitimate terms you run into, and test new words with a 2 to 5 second **Grace Window** before setting it to 0s.
+2. **Website blocks are permanent.**
+   The built-in Adult Sites list and any custom website or list you add cannot be switched off, paused, or removed inside the app. Even if you pause keyword blocking, blocked websites stay blocked. Double-check a domain before you add it.
+3. **Anti-Uninstall is intentionally difficult to undo.**
+   If you turn on Anti-Uninstall (Device Admin) and forget your Settings Password, you will not be able to uninstall Warden the normal way. Only enable it after you have tested your rules for a few days and saved your password somewhere safe.
+
+---
+
+## How to Install
+
+1. Download **`Warden-vX.Y.Z.apk`** from [**GitHub Releases**](https://github.com/mehad605/Warden/releases/latest) (works on Android 8.0 and newer).
+2. Open the downloaded APK and allow installing from unknown sources if Android asks.
+3. Launch **Warden**, read and accept the Privacy Policy, Risks, and Terms of Use.
+4. Follow the short in-app guide to enable **Warden** under **Settings -> Accessibility**.
+5. Add a few blocked words and safe phrases, try it for a day or two, and only then set a Settings Password or enable Anti-Uninstall if you want stricter lock-in.
+
+---
+
+## Privacy & Use at Your Own Risk
+
+- **Completely offline:** Warden does not even ask for Android's `INTERNET` permission. There is no server, no account, no ads, and no analytics.
+- **Screen text stays on your phone:** Accessibility permission is only used in memory on your device to check for your blocked words and domains. Nothing is recorded, logged, or uploaded anywhere.
+- **No warranty and zero liability:** Warden is free, open-source software provided "as is". By installing or using it, you agree to the full [Privacy Policy & Terms of Use](PRIVACY.md) and accept that you are using it completely at your own risk. I am not legally liable for lockouts, difficulty uninstalling, interrupted forms or applications, missed deadlines, lost data, or anything else that happens to your phone or accounts.
 
 ---
 
 ## Emergency Uninstall
 
-Warden intentionally does **not** include copy-paste bypass commands here—making removal require deliberate effort is part of the point.
+I intentionally do not put copy-paste bypass commands in this README because making removal take real effort is part of why Warden works.
 
-If you are genuinely locked out (forgot your password and need to uninstall Warden), you still have full ownership of your device:
+You still own your phone, though. If you forget your password and genuinely need to remove Warden:
 
-1. **Via Safe Mode:** Reboot into Android Safe Mode (which temporarily suspends third-party Accessibility Services), deactivate Warden under **Settings → Security → Device admin apps**, and uninstall normally.
-2. **Via a Computer (ADB):** Connect your phone over USB Debugging and ask an AI assistant or look up the general recovery flow:
-   > *"How do I use ADB on Android to temporarily clear enabled Accessibility Services, deactivate a Device Administrator app in Settings, and uninstall a package by its application ID?"*
-
-Once you follow that flow, you can cleanly deactivate Device Admin and remove Warden.
+1. **Android Safe Mode:** Restart your phone into Safe Mode (which temporarily pauses third-party Accessibility Services), turn off Warden under **Settings -> Security -> Device admin apps**, and uninstall it normally.
+2. **Using a computer (ADB):** Connect your phone with USB Debugging enabled and look up how to clear enabled accessibility services via ADB, then deactivate Device Admin in Settings and uninstall `com.warden.app`.
 
 ---
 
-## For Developers
+## More Docs & Source Code
 
-Interested in the architecture, building from source, running the test/lint suite, or contributing?
+- [Privacy Policy & Terms of Use](PRIVACY.md)
+- [How Warden Works](docs/how-it-works.md)
+- [Anti-Uninstall Guide](docs/anti-uninstall.md)
+- [Settings & Backup Reference](docs/configuration.md)
+- Want to build from source or contribute? Check out [DEVELOPERS.md](DEVELOPERS.md) and [CONTRIBUTING.md](CONTRIBUTING.md).
 
-See **[DEVELOPERS.md](DEVELOPERS.md)** for the full technical overview, local build commands, architecture boundaries, and release workflow, and **[CONTRIBUTING.md](CONTRIBUTING.md)** for contribution guidelines.
-
----
-
-## License
-
-MIT License — see [LICENSE](LICENSE).
+Licensed under the [MIT License](LICENSE).

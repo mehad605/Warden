@@ -13,11 +13,11 @@ import com.warden.app.R
 import com.warden.app.databinding.ViewSpotlightTooltipBinding
 
 /**
- * Interactive spotlight coach-mark tour overlaid directly onto the live Sentinel dashboard.
+ * Interactive spotlight coach-mark tour overlaid directly onto the unified dashboard.
  *
- * Highlights real UI controls across Shield, Rules, and Vault—auto-switching tabs and
- * scrolling each target into view—while positioning a scroll-safe tooltip card above or
- * below the cutout so nothing ever clips or overflows on any screen size.
+ * Highlights real controls down the single scrollable page, runs optional panel switches before
+ * measuring, scrolls each target into view, and positions a scroll-safe tooltip above or below
+ * the spotlight cutout without clipping.
  */
 class OnboardingSpotlightController(
     private val context: Context,
@@ -25,14 +25,12 @@ class OnboardingSpotlightController(
     private val rootContainer: FrameLayout,
     private val scrollContainer: NestedScrollView,
     private val steps: List<Step>,
-    private val onSelectTab: (Int) -> Unit,
     private val isAccessibilityEnabled: () -> Boolean,
     private val onOpenAccessibilitySettings: () -> Unit,
     private val onFinished: () -> Unit = {},
 ) {
-    /** Single spotlight step bound to a tab index, optional sub-view preparation, and target view. */
+    /** Single spotlight step bound to a target view and optional panel preparation callback. */
     data class Step(
-        val tabIndex: Int,
         val targetView: () -> View,
         @StringRes val titleRes: Int,
         @StringRes val bodyRes: Int,
@@ -43,6 +41,7 @@ class OnboardingSpotlightController(
     private var hostLayer: FrameLayout? = null
     private var overlayView: SpotlightOverlayView? = null
     private var tooltipBinding: ViewSpotlightTooltipBinding? = null
+    private var settleRunnable: Runnable? = null
     private var stepIndex = 0
 
     /** Returns `true` when the spotlight tour is currently attached and visible. */
@@ -84,8 +83,9 @@ class OnboardingSpotlightController(
         renderCurrentStep()
     }
 
-    /** Detaches the spotlight overlay cleanly without leaking views. */
+    /** Detaches the spotlight overlay cleanly without leaking views or callbacks. */
     fun dismiss() {
+        cancelPendingSettle()
         hostLayer?.let { rootContainer.removeView(it) }
         rootContainer.visibility = View.GONE
         hostLayer = null
@@ -114,13 +114,14 @@ class OnboardingSpotlightController(
 
     private fun finishTour() {
         dismiss()
-        onSelectTab(0)
+        scrollContainer.smoothScrollTo(0, 0)
         onFinished()
     }
 
     private fun renderCurrentStep() {
         val tooltip = tooltipBinding ?: return
         val step = steps[stepIndex]
+        cancelPendingSettle()
 
         tooltip.tvGuideStepBadge.text = context.getString(R.string.guide_step_fmt, stepIndex + 1, steps.size)
         tooltip.tvGuideTitle.setText(step.titleRes)
@@ -131,20 +132,36 @@ class OnboardingSpotlightController(
         val needsA11y = step.showAccessibilityCta && !isAccessibilityEnabled()
         tooltip.btnGuideAction.visibility = if (needsA11y) View.VISIBLE else View.GONE
 
-        onSelectTab(step.tabIndex)
         step.onPrepare()
-        rootContainer.post { scrollAndHighlight(step.targetView()) }
+        rootContainer.post { scrollAndHighlight(step.targetView(), scheduleSettle = true) }
     }
 
-    private fun scrollAndHighlight(target: View) {
+    private fun scrollAndHighlight(
+        target: View,
+        scheduleSettle: Boolean,
+    ) {
         if (hostLayer == null) return
         scrollTargetIntoView(target)
         target.post {
             if (hostLayer == null) return@post
-            val rect = computeTargetRect(target)
-            overlayView?.setTargetRect(rect)
-            positionTooltip(rect)
+            updateHighlightAndTooltip(target)
+            if (scheduleSettle) {
+                val runnable = Runnable { scrollAndHighlight(target, scheduleSettle = false) }
+                settleRunnable = runnable
+                rootContainer.postDelayed(runnable, LAYOUT_SETTLE_DELAY_MS)
+            }
         }
+    }
+
+    private fun updateHighlightAndTooltip(target: View) {
+        val rect = computeTargetRect(target)
+        overlayView?.setTargetRect(rect)
+        positionTooltip(rect)
+    }
+
+    private fun cancelPendingSettle() {
+        settleRunnable?.let { rootContainer.removeCallbacks(it) }
+        settleRunnable = null
     }
 
     private fun scrollTargetIntoView(target: View) {
@@ -222,5 +239,6 @@ class OnboardingSpotlightController(
         private const val SPOTLIGHT_PADDING_DP = 8
         private const val SCROLL_TOP_PADDING_DP = 24
         private const val MIN_TOOLTIP_SPACE_DP = 220
+        private const val LAYOUT_SETTLE_DELAY_MS = 180L
     }
 }

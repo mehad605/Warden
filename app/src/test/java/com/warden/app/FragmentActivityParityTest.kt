@@ -4,10 +4,12 @@ import android.app.Application
 import android.content.Context
 import android.content.DialogInterface
 import android.os.Looper
+import android.widget.CheckBox
 import androidx.appcompat.app.AlertDialog
 import androidx.test.core.app.ApplicationProvider
 import com.warden.app.feature.blocker.ui.KeywordBlockerFragment
 import com.warden.app.ui.activity.FragmentActivity
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -59,31 +61,45 @@ class FragmentActivityParityTest {
     }
 
     @Test
-    fun c1_firstLaunchAgreePersistsPreferenceAndMountsDashboardFragment() {
+    fun c1_firstLaunchAgreeRequiresCheckboxPersistsPreferenceAndMountsDashboardFragment() {
         val controller = Robolectric.buildActivity(FragmentActivity::class.java).setup()
         awaitMainLooper()
 
         val dialog = requireNotNull(ShadowDialog.getLatestDialog() as? AlertDialog)
-        dialog.getButton(DialogInterface.BUTTON_POSITIVE).performClick()
+        val agreeButton = dialog.getButton(DialogInterface.BUTTON_POSITIVE)
+        val checkbox = requireNotNull(dialog.findViewById<CheckBox>(R.id.cb_accept_legal))
+        assertFalse("Agree button must remain disabled until consent box is checked", agreeButton.isEnabled)
+
+        checkbox.isChecked = true
+        shadowOf(Looper.getMainLooper()).idle()
+        assertTrue("Checking consent box must enable Agree button", agreeButton.isEnabled)
+
+        agreeButton.performClick()
         awaitMainLooper()
 
-        val agreed = app.getSharedPreferences("app_prefs", Context.MODE_PRIVATE).getBoolean("agreed_to_terms", false)
-        assertTrue("Clicking I Agree must persist agreed_to_terms", agreed)
+        val prefs = app.getSharedPreferences("app_prefs", Context.MODE_PRIVATE)
+        assertTrue("Clicking Agree must persist agreed_to_terms", prefs.getBoolean("agreed_to_terms", false))
+        assertEquals(
+            "Clicking Agree must persist current legal_consent_version",
+            FragmentActivity.CURRENT_LEGAL_VERSION,
+            prefs.getInt("legal_consent_version", 0),
+        )
         val mounted = controller.get().supportFragmentManager.findFragmentById(R.id.fragment_holder)
         assertTrue("Dashboard fragment must be mounted after agreement", mounted is KeywordBlockerFragment)
     }
 
     @Test
-    fun c1_returningUserSkipsDisclaimerAndMountsDashboardDirectly() {
+    fun c1_returningUserWithCurrentLegalVersionSkipsDialogAndMountsDashboardDirectly() {
         app.getSharedPreferences("app_prefs", Context.MODE_PRIVATE)
             .edit()
             .putBoolean("agreed_to_terms", true)
+            .putInt("legal_consent_version", FragmentActivity.CURRENT_LEGAL_VERSION)
             .commit()
 
         val controller = Robolectric.buildActivity(FragmentActivity::class.java).setup()
         awaitMainLooper()
 
-        assertNull("Disclaimer dialog must not show for returning user", ShadowDialog.getLatestDialog())
+        assertNull("Consent dialog must not show for returning user on current version", ShadowDialog.getLatestDialog())
         val mounted = controller.get().supportFragmentManager.findFragmentById(R.id.fragment_holder)
         assertTrue("Dashboard fragment must mount immediately", mounted is KeywordBlockerFragment)
     }
