@@ -22,9 +22,8 @@ import org.robolectric.annotation.Config
 import java.time.Duration
 
 /**
- * Characterization tests locking in C6 (keyword matching & context),
- * C7 (blocking execution & grace period), and C9 (self-protection)
- * against the modular [BlockerCoordinator] and [BlockingDecisionEngine].
+ * Characterization tests locking in keyword matching & context, grace period, self-protection,
+ * and permanent instant website redirects even when keyword blocking is paused.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [30])
@@ -40,17 +39,20 @@ class KeywordBlockerEngineCharacterizationTest {
     private var rootNodeProvider: (() -> AccessibilityNodeInfo?)? = null
     private var homePressCount = 0
     private val toasts = mutableListOf<String>()
+    private val redirectedSites = mutableListOf<String>()
 
     @Before
     fun setUp() {
         clock = FakeClock()
         homePressCount = 0
         toasts.clear()
+        redirectedSites.clear()
         coordinator =
             BlockerCoordinator(
                 rootNodeProvider = { rootNodeProvider?.invoke() },
                 pressHome = { homePressCount++ },
                 showToast = { toasts.add(it) },
+                onWebsiteBlocked = { redirectedSites.add(it) },
                 engine = BlockingDecisionEngine(),
                 graceController = GracePeriodController(Handler(Looper.getMainLooper())),
                 clock = clock,
@@ -69,8 +71,6 @@ class KeywordBlockerEngineCharacterizationTest {
         blocked: List<String> = emptyList(),
         whitelisted: List<String> = emptyList(),
         ignoredApps: List<String> = emptyList(),
-        tempIgnoredApps: Map<String, Long> = emptyMap(),
-        disabledUntil: Long = 0L,
         graceSeconds: Int = 0,
         antiUninstall: Boolean = false,
         adminRequestedAt: Long = 0L,
@@ -84,8 +84,6 @@ class KeywordBlockerEngineCharacterizationTest {
                         whitelistedKeywords = whitelisted,
                         ignoredApps = ignoredApps,
                     ),
-                temporaryIgnoredApps = tempIgnoredApps,
-                blockerDisabledUntil = disabledUntil,
                 ignoreGracePeriodSeconds = graceSeconds,
                 antiUninstallEnabled = antiUninstall,
                 deviceAdminActivationRequestedAt = adminRequestedAt,
@@ -129,7 +127,7 @@ class KeywordBlockerEngineCharacterizationTest {
         coordinator.onAccessibilityEvent(makeEvent("com.youtube.app"))
 
         assertEquals(1, homePressCount)
-        assertEquals("Instant block must emit exactly 1 toast (fixing baseline duplicate)", 1, toasts.size)
+        assertEquals(1, toasts.size)
         val toast = toasts.last()
         assertTrue("Expected blocked word toast, got: $toast", toast.contains("Blocked word shorts was found"))
         assertTrue(
@@ -143,18 +141,14 @@ class KeywordBlockerEngineCharacterizationTest {
     @Test
     fun c6_doesNotMatchSubstringInsideAnotherWord() {
         rootNodeProvider = { makeNode("com.browser.app", text = "shortstack and unshortened") }
-
         coordinator.onAccessibilityEvent(makeEvent("com.browser.app"))
-
         assertEquals(0, homePressCount)
     }
 
     @Test
     fun c6_whitelistedPhrasePreventsFalsePositive() {
         rootNodeProvider = { makeNode("com.shop.app", text = "Buy new Basketball Shorts today") }
-
         coordinator.onAccessibilityEvent(makeEvent("com.shop.app"))
-
         assertEquals(0, homePressCount)
     }
 
@@ -164,57 +158,38 @@ class KeywordBlockerEngineCharacterizationTest {
             val child = makeNode("com.social.app", contentDesc = "Watch Breaking News live")
             makeNode("com.social.app", text = "Home", children = listOf(child))
         }
-
         coordinator.onAccessibilityEvent(makeEvent("com.social.app"))
-
         assertEquals(1, homePressCount)
     }
 
     @Test
-    fun c7_skipsWhenInactiveOrDisabledUntilOrSelfOrIgnoredOrTempIgnored() {
-        // Inactive
+    fun c7_skipsKeywordBlockingWhenPausedOrSelfOrIgnored() {
         configureBlocker(isTurnedOn = false, blocked = listOf("shorts"))
         rootNodeProvider = { makeNode("com.app.one", text = "shorts") }
         coordinator.onAccessibilityEvent(makeEvent("com.app.one"))
         assertEquals(0, homePressCount)
 
-        // Disabled until future
-        configureBlocker(isTurnedOn = true, blocked = listOf("shorts"), disabledUntil = clock.nowMs + 60_000L)
-        rootNodeProvider = { makeNode("com.app.one", text = "shorts") }
-        coordinator.onAccessibilityEvent(makeEvent("com.app.one"))
-        assertEquals(0, homePressCount)
-
-        // Self package
         configureBlocker(isTurnedOn = true, blocked = listOf("shorts"))
         rootNodeProvider = { makeNode("com.warden.app", text = "shorts") }
         coordinator.onAccessibilityEvent(makeEvent("com.warden.app"))
         assertEquals(0, homePressCount)
 
-        // Permanent ignored app
         configureBlocker(isTurnedOn = true, blocked = listOf("shorts"), ignoredApps = listOf("com.ignored.app"))
         rootNodeProvider = { makeNode("com.ignored.app", text = "shorts") }
         coordinator.onAccessibilityEvent(makeEvent("com.ignored.app"))
         assertEquals(0, homePressCount)
+    }
 
-        // Active temporary ignored app
-        configureBlocker(
-            isTurnedOn = true,
-            blocked = listOf("shorts"),
-            tempIgnoredApps = mapOf("com.temp.app" to clock.nowMs + 60_000L),
-        )
-        rootNodeProvider = { makeNode("com.temp.app", text = "shorts") }
-        coordinator.onAccessibilityEvent(makeEvent("com.temp.app"))
-        assertEquals(0, homePressCount)
+    @Test
+    fun permanentWebsiteBlockingRedirectsImmediatelyEvenWhenKeywordShieldPaused() {
+        coordinator.onBuiltinDomainsLoaded(setOf("pornhub.com"))
+        configureBlocker(isTurnedOn = false, blocked = listOf("shorts"), graceSeconds = 5)
 
-        // Expired temporary ignored app -> SHOULD block
-        configureBlocker(
-            isTurnedOn = true,
-            blocked = listOf("shorts"),
-            tempIgnoredApps = mapOf("com.temp.app" to clock.nowMs - 1_000L),
-        )
-        rootNodeProvider = { makeNode("com.temp.app", text = "shorts") }
-        coordinator.onAccessibilityEvent(makeEvent("com.temp.app"))
-        assertEquals(1, homePressCount)
+        rootNodeProvider = { makeNode("com.android.chrome", text = "https://www.pornhub.com/video") }
+        coordinator.onAccessibilityEvent(makeEvent("com.android.chrome"))
+
+        assertEquals(listOf("pornhub.com"), redirectedSites)
+        assertEquals("Website block must redirect to local block page immediately without grace delay", 0, homePressCount)
     }
 
     @Test
@@ -263,10 +238,7 @@ class KeywordBlockerEngineCharacterizationTest {
         rootNodeProvider = {
             makeNode(
                 "com.android.settings",
-                children =
-                    listOf(
-                        makeNode("com.android.settings", text = "Stop Warden?"),
-                    ),
+                children = listOf(makeNode("com.android.settings", text = "Stop Warden?")),
             )
         }
         coordinator.onAccessibilityEvent(makeEvent("com.android.settings"))
@@ -275,11 +247,7 @@ class KeywordBlockerEngineCharacterizationTest {
 
     @Test
     fun c9_selfProtectionBlocksDeviceAdminDeactivateOnlyOutsideGraceWindow() {
-        configureBlocker(
-            isTurnedOn = false,
-            antiUninstall = true,
-            adminRequestedAt = clock.nowMs - 10_000L,
-        )
+        configureBlocker(isTurnedOn = false, antiUninstall = true, adminRequestedAt = clock.nowMs - 10_000L)
         rootNodeProvider = {
             makeNode(
                 "com.android.settings",
@@ -296,11 +264,7 @@ class KeywordBlockerEngineCharacterizationTest {
         )
         assertEquals("Should allow Device Admin screen during 180s activation window", 0, homePressCount)
 
-        configureBlocker(
-            isTurnedOn = false,
-            antiUninstall = true,
-            adminRequestedAt = clock.nowMs - 200_000L,
-        )
+        configureBlocker(isTurnedOn = false, antiUninstall = true, adminRequestedAt = clock.nowMs - 200_000L)
         coordinator.onAccessibilityEvent(
             makeEvent("com.android.settings", className = "com.android.settings.DeviceAdminAdd"),
         )
@@ -313,10 +277,7 @@ class KeywordBlockerEngineCharacterizationTest {
         rootNodeProvider = {
             makeNode(
                 "com.android.chrome",
-                children =
-                    listOf(
-                        makeNode("com.android.chrome", text = "How to uninstall Warden app"),
-                    ),
+                children = listOf(makeNode("com.android.chrome", text = "How to uninstall Warden app")),
             )
         }
         coordinator.onAccessibilityEvent(makeEvent("com.android.chrome"))

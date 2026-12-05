@@ -2,7 +2,6 @@ package com.warden.app.feature.backup.ui
 
 import android.content.Context
 import android.net.Uri
-import android.view.View
 import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
@@ -28,19 +27,17 @@ class BackupDialogController(
     private val onError: (Exception) -> Unit = {},
 ) {
     /**
-     * Prompts the user to include/exclude secrets when present, then invokes [onConfirmExport]
-     * with `(includePassword, includeApiKey)`.
+     * Prompts the user to include/exclude the password hash when set, then invokes [onConfirmExport].
      */
     fun requestExport(
         hasPassword: Boolean,
-        hasApiKey: Boolean,
-        onConfirmExport: (includePassword: Boolean, includeApiKey: Boolean) -> Unit,
+        onConfirmExport: (includePassword: Boolean) -> Unit,
     ) {
-        if (!hasPassword && !hasApiKey) {
-            onConfirmExport(false, false)
+        if (!hasPassword) {
+            onConfirmExport(false)
             return
         }
-        showExportOptionsDialog(hasPassword, hasApiKey, onConfirmExport)
+        showExportOptionsDialog(onConfirmExport)
     }
 
     /** Writes [json] to [uri] on [ioDispatcher] and shows a completion toast on the main thread. */
@@ -95,59 +92,39 @@ class BackupDialogController(
             null
         }
 
-    private fun showExportOptionsDialog(
-        hasPassword: Boolean,
-        hasApiKey: Boolean,
-        onConfirmExport: (Boolean, Boolean) -> Unit,
-    ) {
+    private fun showExportOptionsDialog(onConfirmExport: (Boolean) -> Unit) {
         val switchPassword =
             MaterialSwitch(context).apply {
                 text = context.getString(R.string.export_password_hash)
                 isChecked = true
-                visibility = if (hasPassword) View.VISIBLE else View.GONE
             }
-        val switchApiKey =
-            MaterialSwitch(context).apply {
-                text = context.getString(R.string.export_api_key)
-                isChecked = true
-                visibility = if (hasApiKey) View.VISIBLE else View.GONE
+        val container =
+            LinearLayout(context).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(DIALOG_PADDING_H, DIALOG_PADDING_V, DIALOG_PADDING_H, DIALOG_PADDING_V)
+                addView(
+                    TextView(context).apply {
+                        text = context.getString(R.string.export_options_info)
+                        setPadding(0, 0, 0, INFO_BOTTOM_PADDING)
+                        TextViewCompat.setTextAppearance(
+                            this,
+                            com.google.android.material.R.style.TextAppearance_Material3_BodyMedium,
+                        )
+                    },
+                )
+                addView(switchPassword)
             }
-        val container = buildOptionsContainer(switchPassword, switchApiKey)
 
         MaterialAlertDialogBuilder(context)
             .setTitle(R.string.export_options_title)
             .setView(container)
             .setPositiveButton(R.string.export_action) { dialog, _ ->
-                onConfirmExport(
-                    hasPassword && switchPassword.isChecked,
-                    hasApiKey && switchApiKey.isChecked,
-                )
+                onConfirmExport(switchPassword.isChecked)
                 dialog.dismiss()
             }
             .setNegativeButton(R.string.cancel) { dialog, _ -> dialog.dismiss() }
             .show()
     }
-
-    private fun buildOptionsContainer(
-        switchPassword: MaterialSwitch,
-        switchApiKey: MaterialSwitch,
-    ): LinearLayout =
-        LinearLayout(context).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(DIALOG_PADDING_H, DIALOG_PADDING_V, DIALOG_PADDING_H, DIALOG_PADDING_V)
-            addView(
-                TextView(context).apply {
-                    text = context.getString(R.string.export_options_info)
-                    setPadding(0, 0, 0, INFO_BOTTOM_PADDING)
-                    TextViewCompat.setTextAppearance(
-                        this,
-                        com.google.android.material.R.style.TextAppearance_Material3_BodyMedium,
-                    )
-                },
-            )
-            addView(switchPassword)
-            addView(switchApiKey)
-        }
 
     companion object {
         private const val DIALOG_PADDING_H = 48

@@ -17,19 +17,18 @@ data class DomainMatch(
 /**
  * Pure Kotlin website domain matcher kept separate from the word/phrase matcher.
  *
- * Performs zero-copy O(labels) suffix lookup against a shared pre-normalized built-in set
- * (avoiding re-normalizing or duplicating 46,000+ strings on every settings update) plus
- * user-added custom domains across all enabled [com.warden.app.data.models.WebsiteBlockProfile]s.
+ * Performs zero-copy O(labels) suffix lookup against the shared pre-normalized built-in set
+ * plus all custom user domains across all website profiles. When created via [fromConfig],
+ * website blocking is permanently enabled and cannot be disabled or bypassed.
  */
 class WebsiteDomainMatcher private constructor(
     private val isEnabled: Boolean,
     private val builtinEnabled: Boolean,
     private val builtinDomains: Set<String>,
-    private val disabledBuiltins: Set<String>,
     private val customBlockedDomains: Set<String>,
     private val whitelistedDomains: Set<String>,
 ) {
-    /** Convenience constructor for unit tests and direct custom-domain evaluation. */
+    /** Direct constructor for table-driven domain boundary unit tests. */
     constructor(
         isEnabled: Boolean,
         blockedDomains: Set<String>,
@@ -38,24 +37,18 @@ class WebsiteDomainMatcher private constructor(
         isEnabled = isEnabled,
         builtinEnabled = false,
         builtinDomains = emptySet(),
-        disabledBuiltins = emptySet(),
         customBlockedDomains = blockedDomains.mapNotNull(DomainNormalizer::normalizeHostOrNull).toHashSet(),
         whitelistedDomains = whitelistedDomains.mapNotNull(DomainNormalizer::normalizeHostOrNull).toHashSet(),
     )
 
-    /** Returns `true` when website blocking has at least one active built-in or custom domain rule. */
+    /** Returns `true` when at least one built-in or custom domain rule is active. */
     val hasActiveRules: Boolean
-        get() =
-            isEnabled &&
-                (
-                    customBlockedDomains.isNotEmpty() ||
-                        (builtinEnabled && builtinDomains.size > disabledBuiltins.size)
-                )
+        get() = isEnabled && (customBlockedDomains.isNotEmpty() || (builtinEnabled && builtinDomains.isNotEmpty()))
 
     /**
      * Checks whether a single URL or hostname [rawHostOrUrl] is blocked.
      *
-     * @return The matched blocked domain rule, or `null` if allowed or whitelisted.
+     * @return The matched blocked domain rule, or `null` if not blocked.
      */
     fun matchHost(rawHostOrUrl: String): String? {
         if (!hasActiveRules) return null
@@ -86,9 +79,7 @@ class WebsiteDomainMatcher private constructor(
         var candidate = host
         while (true) {
             if (candidate in customBlockedDomains) return candidate
-            if (builtinEnabled && candidate in builtinDomains && candidate !in disabledBuiltins) {
-                return candidate
-            }
+            if (builtinEnabled && candidate in builtinDomains) return candidate
             val dotIdx = candidate.indexOf('.')
             if (dotIdx < 0 || dotIdx == candidate.lastIndex) return null
             candidate = candidate.substring(dotIdx + 1)
@@ -120,56 +111,31 @@ class WebsiteDomainMatcher private constructor(
             )
 
         /**
-         * Builds a [WebsiteDomainMatcher] by combining pre-normalized [builtinDomains] with all
-         * enabled profiles in [config] using zero-copy reference sharing for the built-in set.
+         * Builds a permanently-enabled [WebsiteDomainMatcher] enforcing all [builtinDomains]
+         * (zero-copy shared [Set]) plus every custom domain across all profiles in [config].
          */
         fun fromConfig(
             config: WebsiteBlockerConfig,
             builtinDomains: Collection<String>,
         ): WebsiteDomainMatcher {
-            val activeProfiles = config.effectiveProfiles().filter { it.isEnabled }
-            if (activeProfiles.isEmpty()) return disabledMatcher()
-            val builtinProfile = activeProfiles.firstOrNull { it.isBuiltin }
-            val builtinEnabled = builtinProfile != null
-            val sharedBuiltins = resolveSharedBuiltins(builtinEnabled, builtinDomains)
-            val disabledBuiltins =
-                builtinProfile?.disabledBuiltinDomains
-                    ?.mapNotNull(DomainNormalizer::normalizeHostOrNull)
-                    ?.toHashSet()
-                    ?: emptySet()
+            val sharedBuiltins =
+                when {
+                    builtinDomains.isEmpty() -> emptySet()
+                    builtinDomains is Set<String> -> builtinDomains
+                    else -> builtinDomains.toHashSet()
+                }
             val customBlocked = HashSet<String>()
-            activeProfiles.forEach { profile ->
+            config.effectiveProfiles().forEach { profile ->
                 profile.domains.mapNotNullTo(customBlocked, DomainNormalizer::normalizeHostOrNull)
             }
-            val whitelisted = config.whitelistedDomains.mapNotNull(DomainNormalizer::normalizeHostOrNull).toHashSet()
+            config.userBlockedDomains.mapNotNullTo(customBlocked, DomainNormalizer::normalizeHostOrNull)
             return WebsiteDomainMatcher(
                 isEnabled = true,
-                builtinEnabled = builtinEnabled,
+                builtinEnabled = sharedBuiltins.isNotEmpty(),
                 builtinDomains = sharedBuiltins,
-                disabledBuiltins = disabledBuiltins,
                 customBlockedDomains = customBlocked,
-                whitelistedDomains = whitelisted,
-            )
-        }
-
-        private fun disabledMatcher(): WebsiteDomainMatcher =
-            WebsiteDomainMatcher(
-                isEnabled = false,
-                builtinEnabled = false,
-                builtinDomains = emptySet(),
-                disabledBuiltins = emptySet(),
-                customBlockedDomains = emptySet(),
                 whitelistedDomains = emptySet(),
             )
-
-        private fun resolveSharedBuiltins(
-            builtinEnabled: Boolean,
-            builtinDomains: Collection<String>,
-        ): Set<String> =
-            when {
-                !builtinEnabled -> emptySet()
-                builtinDomains is Set<String> -> builtinDomains
-                else -> builtinDomains.toHashSet()
-            }
+        }
     }
 }

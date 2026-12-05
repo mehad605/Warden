@@ -5,18 +5,21 @@ import android.view.accessibility.AccessibilityNodeInfo
 import com.warden.app.core.platform.Clock
 import com.warden.app.core.platform.SystemClockProvider
 import com.warden.app.data.models.Settings
+import com.warden.app.feature.blocker.domain.BlockHit
 import com.warden.app.feature.blocker.domain.BlockingDecisionEngine
 import com.warden.app.feature.blocker.domain.KeywordMatch
 
 /**
- * Coordinates accessibility event processing, self-protection, keyword scanning, and grace-period
- * minimization with a single `rootInActiveWindow` fetch per event and guaranteed node recycling.
+ * Coordinates accessibility event processing, self-protection, permanent instant website redirect,
+ * and keyword/phrase scanning with a single `rootInActiveWindow` fetch per event and guaranteed
+ * node recycling.
  */
 class BlockerCoordinator(
     private val rootNodeProvider: () -> AccessibilityNodeInfo?,
     private val pressHome: () -> Unit,
     private val showToast: (String) -> Unit,
     private val dismissToast: () -> Unit = {},
+    private val onWebsiteBlocked: (domain: String) -> Unit = { pressHome() },
     private val engine: BlockingDecisionEngine = BlockingDecisionEngine(),
     private val graceController: GracePeriodController = GracePeriodController(),
     private val clock: Clock = SystemClockProvider(),
@@ -24,13 +27,15 @@ class BlockerCoordinator(
     private var lastInstantBlockedPackage: String? = null
     private var lastInstantBlockedKeyword: String? = null
     private var lastInstantBlockedAtMs: Long = 0L
+    private var lastBlockedSiteDomain: String? = null
+    private var lastBlockedSiteAtMs: Long = 0L
 
     /** Updates compiled rules when [Settings] changes. */
     fun onSettingsUpdated(settings: Settings) {
         engine.updateSettings(settings)
     }
 
-    /** Updates the shipped built-in adult domain set used by the website blocker. */
+    /** Updates the shipped built-in adult domain set used by the permanent website blocker. */
     fun onBuiltinDomainsLoaded(domains: Collection<String>) {
         engine.updateBuiltinDomains(domains)
     }
@@ -42,7 +47,7 @@ class BlockerCoordinator(
         val nowMs = clock.currentTimeMillis()
         val eventPackage = event.packageName?.toString().orEmpty()
         val maybeSelfProtect = eventPackage.isEmpty() || engine.shouldInspectSelfProtection(eventPackage)
-        val shouldScanEventPkg = engine.shouldScanPackage(eventPackage, nowMs)
+        val shouldScanEventPkg = engine.shouldScanPackage(eventPackage)
 
         if (!maybeSelfProtect && !shouldScanEventPkg) {
             cancelPendingChecks()
@@ -51,37 +56,33 @@ class BlockerCoordinator(
 
         val rootNode = rootNodeProvider() ?: return
         try {
-            processRootNode(rootNode, event, shouldScanEventPkg, nowMs)
+            processRootNode(rootNode, event, nowMs)
         } finally {
             AccessibilityNodeScanner.recycleNodeCompat(rootNode)
         }
     }
 
+    /** Cancels pending timers when the hosting service is destroyed. */
+    fun shutdown() {
+        cancelPendingChecks()
+        dismissToast()
+    }
+
     private fun processRootNode(
         rootNode: AccessibilityNodeInfo,
         event: AccessibilityEvent,
-        shouldScanEventPkg: Boolean,
         nowMs: Long,
     ) {
         val rootPackage = rootNode.packageName?.toString().orEmpty()
         if (handleSelfProtectionOnNode(rootNode, rootPackage, event, nowMs)) return
-        if (!shouldScanEventPkg || !engine.shouldScanPackage(rootPackage, nowMs)) {
+
+        val scanWebsites = engine.shouldScanWebsites(rootPackage)
+        val scanKeywords = engine.shouldScanKeywords(rootPackage)
+        if (!scanWebsites && !scanKeywords) {
             cancelPendingChecks()
             return
         }
-        scanNode(rootNode, rootPackage, nowMs)
-    }
-
-    private fun cancelPendingChecks() {
-        graceController.cancel()
-        clearInstantBlockCooldown()
-    }
-
-    /** Cancels pending timers when the hosting service is destroyed. */
-    fun shutdown() {
-        graceController.cancel()
-        clearInstantBlockCooldown()
-        dismissToast()
+        scanNode(rootNode, rootPackage, scanWebsites, scanKeywords, nowMs)
     }
 
     private fun handleSelfProtectionOnNode(
@@ -96,8 +97,7 @@ class BlockerCoordinator(
         val className = event.className?.toString().orEmpty()
         val warning = engine.evaluateSelfProtection(activePackage, className, screenTexts, nowMs)
         if (warning != null) {
-            graceController.cancel()
-            clearInstantBlockCooldown()
+            cancelPendingChecks()
             pressHome()
             showToast(warning)
             return true
@@ -108,22 +108,46 @@ class BlockerCoordinator(
     private fun scanNode(
         rootNode: AccessibilityNodeInfo,
         rootPackage: String,
+        scanWebsites: Boolean,
+        scanKeywords: Boolean,
         nowMs: Long,
     ) {
-        if (rootPackage != lastInstantBlockedPackage) {
-            clearInstantBlockCooldown()
-        }
-        val match = AccessibilityNodeScanner.findFirstMatch(rootNode, engine::findMatch)
-        if (match != null) {
-            handleKeywordMatch(rootPackage, match, nowMs)
-        } else {
-            if (rootPackage == lastInstantBlockedPackage) {
-                clearInstantBlockCooldown()
-            }
-            if (graceController.cancelForPackage(rootPackage)) {
-                dismissToast()
+        if (rootPackage != lastInstantBlockedPackage) clearInstantBlockCooldown()
+        var hit: BlockHit? = null
+        AccessibilityNodeScanner.findFirstMatch(rootNode) { text ->
+            val found = engine.findBlockHit(text, scanWebsites = scanWebsites, scanKeywords = scanKeywords)
+            if (found != null) {
+                hit = found
+                KeywordMatch(keyword = "", context = "")
+            } else {
+                null
             }
         }
+        when (val resolved = hit) {
+            is BlockHit.Website -> handleWebsiteBlock(resolved.domain, nowMs)
+            is BlockHit.Keyword -> handleKeywordMatch(rootPackage, resolved.match, nowMs)
+            null -> handleClearWindow(rootPackage)
+        }
+    }
+
+    private fun handleWebsiteBlock(
+        domain: String,
+        nowMs: Long,
+    ) {
+        val withinRedirectDebounce =
+            lastBlockedSiteDomain == domain && (nowMs - lastBlockedSiteAtMs) < WEBSITE_REDIRECT_COOLDOWN_MS
+        if (withinRedirectDebounce) return
+        lastBlockedSiteDomain = domain
+        lastBlockedSiteAtMs = nowMs
+        graceController.cancel()
+        onWebsiteBlocked(domain)
+    }
+
+    private fun handleClearWindow(rootPackage: String) {
+        if (rootPackage == lastInstantBlockedPackage) clearInstantBlockCooldown()
+        lastBlockedSiteDomain = null
+        lastBlockedSiteAtMs = 0L
+        if (graceController.cancelForPackage(rootPackage)) dismissToast()
     }
 
     private fun handleKeywordMatch(
@@ -152,9 +176,7 @@ class BlockerCoordinator(
             graceController.scheduleIfNew(packageName, match.keyword, graceSeconds) {
                 recheckAndMinimize(packageName, match.keyword)
             }
-        if (scheduled) {
-            showToast(engine.formatBlockedMessage(match))
-        }
+        if (scheduled) showToast(engine.formatBlockedMessage(match))
     }
 
     private fun recheckAndMinimize(
@@ -174,6 +196,11 @@ class BlockerCoordinator(
         }
     }
 
+    private fun cancelPendingChecks() {
+        graceController.cancel()
+        clearInstantBlockCooldown()
+    }
+
     private fun clearInstantBlockCooldown() {
         lastInstantBlockedPackage = null
         lastInstantBlockedKeyword = null
@@ -182,6 +209,7 @@ class BlockerCoordinator(
 
     companion object {
         private const val INSTANT_BLOCK_COOLDOWN_MS = 1_200L
+        private const val WEBSITE_REDIRECT_COOLDOWN_MS = 800L
         private const val TARGET_EVENTS_MASK =
             AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED or AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED
     }

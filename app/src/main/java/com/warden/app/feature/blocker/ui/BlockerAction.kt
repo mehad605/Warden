@@ -3,15 +3,11 @@ package com.warden.app.feature.blocker.ui
 import com.warden.app.data.models.BlockedEntry
 import com.warden.app.data.models.MatchMode
 import com.warden.app.data.models.Settings
-import com.warden.app.feature.blocker.domain.IgnoredAppsFormatter
 import com.warden.app.feature.blocker.domain.TextNormalizer
 import com.warden.app.feature.security.domain.PasswordPolicy
 
 /**
- * Unidirectional, self-reducing actions mutating persisted Warden [Settings].
- *
- * Each action encapsulates its own pure state transition ([applyTo]), eliminating a giant central
- * `when` block and allowing new settings or features to add actions without modifying existing code.
+ * Unidirectional, self-reducing actions mutating persisted offline Warden [Settings].
  */
 sealed class BlockerAction {
     /** Produces the next [Settings] state given [current] and wall-clock timestamp [nowMs]. */
@@ -20,7 +16,7 @@ sealed class BlockerAction {
         nowMs: Long,
     ): Settings
 
-    /** Enables or disables keyword scanning. */
+    /** Enables or disables keyword/phrase scanning (websites remain permanently active). */
     data class SetBlockerActive(val active: Boolean) : BlockerAction() {
         override fun applyTo(
             current: Settings,
@@ -47,9 +43,7 @@ sealed class BlockerAction {
             val idx = existing.indexOfFirst { it.term == normalized }
             val updated =
                 if (idx >= 0) {
-                    existing.toMutableList().apply {
-                        this[idx] = this[idx].copy(mode = mode)
-                    }
+                    existing.toMutableList().apply { this[idx] = this[idx].copy(mode = mode) }
                 } else {
                     existing + BlockedEntry(term = normalized, mode = mode, addedAt = nowMs)
                 }
@@ -127,7 +121,7 @@ sealed class BlockerAction {
         }
     }
 
-    /** Adds [keyword] (normalized) to the whitelist. */
+    /** Adds [keyword] (normalized) to the safe phrases list. */
     data class AddWhitelistedKeyword(val keyword: String) : BlockerAction() {
         override fun applyTo(
             current: Settings,
@@ -144,7 +138,7 @@ sealed class BlockerAction {
         }
     }
 
-    /** Removes [keyword] from the whitelist. */
+    /** Removes [keyword] from the safe phrases list. */
     data class RemoveWhitelistedKeyword(val keyword: String) : BlockerAction() {
         override fun applyTo(
             current: Settings,
@@ -156,35 +150,12 @@ sealed class BlockerAction {
         }
     }
 
-    /** Sets the grace period delay in seconds (`0..5`). */
+    /** Sets the grace period delay in seconds (`0..5`) for word/phrase matches. */
     data class SetGracePeriodSeconds(val seconds: Int) : BlockerAction() {
         override fun applyTo(
             current: Settings,
             nowMs: Long,
         ): Settings = current.copy(ignoreGracePeriodSeconds = seconds)
-    }
-
-    /** Sets or clears the Gemini API key, resetting cached model list when changed. */
-    data class SetGeminiApiKey(val apiKey: String?) : BlockerAction() {
-        override fun applyTo(
-            current: Settings,
-            nowMs: Long,
-        ): Settings {
-            if (current.geminiApiKey == apiKey) return current
-            return current.copy(
-                geminiApiKey = apiKey,
-                availableGeminiModels = emptyList(),
-                selectedGeminiModel = if (apiKey == null) "" else current.selectedGeminiModel,
-            )
-        }
-    }
-
-    /** Selects the active Gemini model identifier. */
-    data class SelectGeminiModel(val model: String) : BlockerAction() {
-        override fun applyTo(
-            current: Settings,
-            nowMs: Long,
-        ): Settings = current.copy(selectedGeminiModel = model)
     }
 
     /** Updates the password hash from plaintext [newPassword], or clears it when `null`. */
@@ -209,87 +180,5 @@ sealed class BlockerAction {
             current: Settings,
             nowMs: Long,
         ): Settings = current.copy(deviceAdminActivationRequestedAt = nowMs)
-    }
-
-    /** Grants a temporary app exemption lasting [durationMinutes]. */
-    data class GrantTempExemption(val packageName: String, val durationMinutes: Int) : BlockerAction() {
-        override fun applyTo(
-            current: Settings,
-            nowMs: Long,
-        ): Settings =
-            current.copy(
-                temporaryIgnoredApps =
-                    current.temporaryIgnoredApps +
-                        (packageName to nowMs + durationMinutes * MS_PER_MINUTE),
-            )
-    }
-
-    /** Extends an active temporary exemption by [additionalMinutes]. */
-    data class ExtendTempExemption(val packageName: String, val additionalMinutes: Int) : BlockerAction() {
-        override fun applyTo(
-            current: Settings,
-            nowMs: Long,
-        ): Settings {
-            val base = current.temporaryIgnoredApps[packageName] ?: nowMs
-            return current.copy(
-                temporaryIgnoredApps =
-                    current.temporaryIgnoredApps +
-                        (packageName to base + additionalMinutes * MS_PER_MINUTE),
-            )
-        }
-    }
-
-    /** Sets a shorter remaining duration (`<= 0` removes the temporary exemption). */
-    data class DecreaseTempExemption(val packageName: String, val newMinutes: Int) : BlockerAction() {
-        override fun applyTo(
-            current: Settings,
-            nowMs: Long,
-        ): Settings {
-            val updated = current.temporaryIgnoredApps.toMutableMap()
-            if (newMinutes <= 0) {
-                updated.remove(packageName)
-            } else {
-                updated[packageName] = nowMs + newMinutes * MS_PER_MINUTE
-            }
-            return current.copy(temporaryIgnoredApps = updated)
-        }
-    }
-
-    /** Removes [packageName] from both permanent and temporary ignore lists. */
-    data class RemoveAppFromIgnoreLists(val packageName: String) : BlockerAction() {
-        override fun applyTo(
-            current: Settings,
-            nowMs: Long,
-        ): Settings =
-            current.copy(
-                keywordBlockerConfig =
-                    current.keywordBlockerConfig.copy(
-                        ignoredApps = current.keywordBlockerConfig.ignoredApps.filter { it != packageName },
-                    ),
-                temporaryIgnoredApps = current.temporaryIgnoredApps - packageName,
-            )
-    }
-
-    /** Prunes any expired entries from `temporaryIgnoredApps`. */
-    data object PruneExpiredTempApps : BlockerAction() {
-        override fun applyTo(
-            current: Settings,
-            nowMs: Long,
-        ): Settings {
-            val pruned = IgnoredAppsFormatter.pruneExpired(current.temporaryIgnoredApps, nowMs)
-            return if (pruned != null) current.copy(temporaryIgnoredApps = pruned) else current
-        }
-    }
-
-    /** Increments the historical AI Gatekeeper rejection count (`noCount`). */
-    data object IncrementRejectionCount : BlockerAction() {
-        override fun applyTo(
-            current: Settings,
-            nowMs: Long,
-        ): Settings = current.copy(noCount = current.noCount + 1)
-    }
-
-    companion object {
-        private const val MS_PER_MINUTE = 60_000L
     }
 }

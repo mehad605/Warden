@@ -288,7 +288,6 @@ class KeywordsSectionBinder(
         onUndo: () -> Unit,
     ) {
         Snackbar.make(binding.root, message, UNDO_DURATION_MS)
-            .setAnchorView(binding.bottomNavContainer)
             .setAction(R.string.undo_action) { onUndo() }
             .show()
     }

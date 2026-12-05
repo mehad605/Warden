@@ -19,9 +19,8 @@ import java.io.IOException
 /**
  * Single-process atomic JSON file implementation of [SettingsRepository].
  *
- * Uses [AtomicFile] on `filesDir/datastore/settings.json` to preserve exact `baseline-v1`
- * file path compatibility while eliminating native JNI binaries (`libdatastore_shared_counter.so`)
- * and avoiding main-thread disk I/O.
+ * Uses [AtomicFile] on `filesDir/datastore/settings.json` to preserve exact file path
+ * compatibility while avoiding native JNI binaries and main-thread disk I/O.
  */
 class JsonSettingsRepository(
     private val settingsFile: File,
@@ -53,10 +52,7 @@ class JsonSettingsRepository(
             }
         }
 
-    override suspend fun exportJson(
-        includePassword: Boolean,
-        includeApiKey: Boolean,
-    ): String =
+    override suspend fun exportJson(includePassword: Boolean): String =
         withContext(ioDispatcher) {
             mutex.withLock {
                 ensureLoadedLocked()
@@ -64,7 +60,6 @@ class JsonSettingsRepository(
                     SettingsJsonCodec.prepareForExport(
                         current = _settings.value,
                         includePassword = includePassword,
-                        includeApiKey = includeApiKey,
                     )
                 SettingsJsonCodec.encode(snapshot)
             }

@@ -6,15 +6,21 @@ import android.os.Looper
 import android.view.KeyEvent
 import android.view.View
 import android.widget.EditText
+import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.recyclerview.widget.RecyclerView
 import androidx.test.core.app.ApplicationProvider
 import com.google.android.material.button.MaterialButtonToggleGroup
 import com.google.android.material.textfield.TextInputLayout
+import com.warden.app.core.data.SettingsJsonCodec
+import com.warden.app.data.models.Settings
+import com.warden.app.data.models.WebsiteBlockProfile
 import com.warden.app.data.models.WebsiteBlockerConfig
 import com.warden.app.feature.blocker.domain.RuleItemSpec
 import com.warden.app.feature.blocker.domain.RuleListFormatter
 import com.warden.app.feature.blocker.domain.RuleListRow
+import com.warden.app.feature.blocker.ui.AddDomainToProfile
+import com.warden.app.feature.blocker.ui.CreateWebsiteProfile
 import com.warden.app.feature.blocker.ui.WebsiteListBuilder
 import com.warden.app.feature.websites.data.PornDomainRepository
 import com.warden.app.feature.websites.domain.DomainNormalizer
@@ -35,10 +41,9 @@ import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 
 /**
- * UI & scale checklist tests covering Section 6, 7, and 9.4:
- * mode selection at add time, dictionary sorting + letter grouping, live search,
- * inline mode switching, phrase support, 5-second undo delete, prepopulated 46k website list,
- * 1,000+ entries responsiveness, and keyboard/screen-reader accessibility.
+ * UI & scale checklist tests covering mode selection, dictionary sorting + letter grouping,
+ * live search, inline mode switching, phrase support, 5-second undo delete, permanent 46k
+ * website blocking, custom website profiles, and domain validation on the unified dashboard.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [30])
@@ -61,7 +66,7 @@ class RulesUiAndWebsiteBlockerTest {
 
     @Test
     fun rulesUiSupportsModeAtAddTimePhrasesSearchAndCounts() {
-        val activity = openRulesTab()
+        val activity = openDashboard()
         addBlockedWord(activity, "  Robert   DeNero  ", R.id.btn_add_mode_exact)
         addBlockedWord(activity, "porn", R.id.btn_add_mode_contains)
 
@@ -74,7 +79,6 @@ class RulesUiAndWebsiteBlockerTest {
         // Dictionary order: P ("porn") before R ("robert denero") -> 2 headers + 2 entries = 4 rows
         assertEquals(4, rvBlocked.adapter?.itemCount)
 
-        // Live search filters down to just "porn" (1 header + 1 entry = 2 rows)
         activity.findViewById<EditText>(R.id.et_search_blocked).setText("por")
         awaitMainLooper()
         assertEquals(2, rvBlocked.adapter?.itemCount)
@@ -82,7 +86,7 @@ class RulesUiAndWebsiteBlockerTest {
 
     @Test
     fun rulesUiSupportsInlineModeSwitchAndUndoDelete() {
-        val activity = openRulesTab()
+        val activity = openDashboard()
         addBlockedWord(activity, "porn", R.id.btn_add_mode_contains)
 
         val countTv = activity.findViewById<TextView>(R.id.tv_keyword_count)
@@ -93,14 +97,12 @@ class RulesUiAndWebsiteBlockerTest {
         )
         rvBlocked.layout(0, 0, 400, 400)
 
-        // Inline mode toggle: Anywhere -> Exact
         val badgeView = requireNotNull(rvBlocked.findViewHolderForAdapterPosition(1)).itemView.findViewById<TextView>(R.id.btn_rule_badge)
         assertEquals("Anywhere", badgeView.text.toString())
         badgeView.performClick()
         awaitMainLooper()
         assertTrue("Inline click must switch Anywhere -> Exact, got: ${countTv.text}", countTv.text.toString().contains("1 Exact"))
 
-        // Delete with 5-second Undo restores the entry
         val deleteBtn = requireNotNull(rvBlocked.findViewHolderForAdapterPosition(1)).itemView.findViewById<View>(R.id.btn_rule_action)
         deleteBtn.performClick()
         awaitMainLooper()
@@ -112,11 +114,9 @@ class RulesUiAndWebsiteBlockerTest {
         assertTrue("Undo must restore deleted term, got: ${countTv.text}", countTv.text.toString().contains("1 total"))
     }
 
-    private fun openRulesTab(): FragmentActivity {
+    private fun openDashboard(): FragmentActivity {
         val activity = Robolectric.buildActivity(FragmentActivity::class.java).setup().get()
         awaitMainLooper()
-        activity.findViewById<View>(R.id.nav_rules).performClick()
-        shadowOf(Looper.getMainLooper()).idle()
         return activity
     }
 
@@ -146,7 +146,6 @@ class RulesUiAndWebsiteBlockerTest {
             items.add(RuleItemSpec(id = "bulk-$i", label = "${letter}term$i"))
         }
 
-        // Warm up Collator classloading before timing steady-state 1,200+ entry sort/group.
         RuleListFormatter.buildGroupedList(items.take(4))
         val startNs = System.nanoTime()
         val grouped = RuleListFormatter.buildGroupedList(items)
@@ -162,8 +161,8 @@ class RulesUiAndWebsiteBlockerTest {
             WebsiteListBuilder.buildForProfile(
                 context = app,
                 profile =
-                    com.warden.app.data.models.WebsiteBlockProfile(
-                        id = com.warden.app.data.models.WebsiteBlockProfile.BUILTIN_ADULT_ID,
+                    WebsiteBlockProfile(
+                        id = WebsiteBlockProfile.BUILTIN_ADULT_ID,
                         name = "Adult Sites",
                         isEnabled = true,
                         isBuiltin = true,
@@ -177,35 +176,28 @@ class RulesUiAndWebsiteBlockerTest {
     }
 
     @Test
-    fun shippedPornDomainListLoadsAndSupportsSubdomainsDisableResetAndWhitelist() =
+    fun shippedPornDomainListIsPermanentlyEnabledAndCannotBeDisabled() =
         runTest {
             val repo = PornDomainRepository(app)
-            val builtins = repo.loadBuiltinDomains()
+            val builtins = repo.loadBuiltinDomainSet()
             assertTrue("Expected 10,000+ shipped domains, got ${builtins.size}", builtins.size > 10_000)
             assertTrue("Expected pornhub.com in shipped list", "pornhub.com" in builtins)
 
-            val matcher = WebsiteDomainMatcher.fromConfig(WebsiteBlockerConfig(isEnabled = true), builtins)
+            // Even if legacy config had isEnabled=false, disabledBuiltinDomains, or whitelistedDomains,
+            // permanent website blocking STILL blocks pornhub.com and subdomains!
+            val matcher =
+                WebsiteDomainMatcher.fromConfig(
+                    WebsiteBlockerConfig(
+                        isEnabled = false,
+                        disabledBuiltinDomains = listOf("pornhub.com"),
+                        whitelistedDomains = listOf("pornhub.com"),
+                    ),
+                    builtins,
+                )
             assertEquals("pornhub.com", matcher.matchHost("https://www.pornhub.com/video?id=1"))
             assertEquals("pornhub.com", matcher.matchHost("cdn.pornhub.com"))
             assertNull(matcher.matchHost("notpornhub.com"))
             assertNull(matcher.matchHost("pornhub.com.evil.org"))
-
-            // Disable built-in -> allowed
-            val disabledMatcher =
-                WebsiteDomainMatcher.fromConfig(
-                    WebsiteBlockerConfig(isEnabled = true, disabledBuiltinDomains = listOf("pornhub.com")),
-                    builtins,
-                )
-            assertNull(disabledMatcher.matchHost("https://pornhub.com"))
-
-            // Whitelist overrides blocklist
-            val whiteMatcher =
-                WebsiteDomainMatcher.fromConfig(
-                    WebsiteBlockerConfig(isEnabled = true, whitelistedDomains = listOf("safe.pornhub.com")),
-                    builtins,
-                )
-            assertNull(whiteMatcher.matchHost("https://safe.pornhub.com/docs"))
-            assertEquals("pornhub.com", whiteMatcher.matchHost("https://pornhub.com"))
         }
 
     @Test
@@ -216,15 +208,11 @@ class RulesUiAndWebsiteBlockerTest {
         val valid = DomainNormalizer.validateUserInput("https://www.Example.COM:8080/path?q=1#frag")
         assertEquals(DomainValidationResult.Valid("example.com"), valid)
 
-        val activity = Robolectric.buildActivity(FragmentActivity::class.java).setup().get()
-        awaitMainLooper()
-        activity.findViewById<View>(R.id.nav_rules).performClick()
-        shadowOf(Looper.getMainLooper()).idle()
+        val activity = openDashboard()
         activity.findViewById<MaterialButtonToggleGroup>(R.id.toggle_rule_mode).check(R.id.btn_mode_websites)
         awaitMainLooper()
 
-        // Tap the default built-in "Adult Sites" profile row to open its detail view
-        val profilesContainer = activity.findViewById<android.widget.LinearLayout>(R.id.layout_profiles_container)
+        val profilesContainer = activity.findViewById<LinearLayout>(R.id.layout_profiles_container)
         assertTrue("Expected default Adult Sites profile row", profilesContainer.childCount >= 1)
         profilesContainer.getChildAt(0).performClick()
         awaitMainLooper()
@@ -238,26 +226,16 @@ class RulesUiAndWebsiteBlockerTest {
     }
 
     @Test
-    fun customWebsiteProfilesWorkIndependentlyAndRoundTripJson() {
-        val initial = com.warden.app.data.models.Settings()
-        val created =
-            com.warden.app.feature.blocker.ui.CreateWebsiteProfile("custom_social", "Social Media")
-                .applyTo(initial, 1_000L)
-        val withSite =
-            com.warden.app.feature.blocker.ui.AddDomainToProfile("custom_social", "https://www.TikTok.com/feed")
-                .applyTo(created, 2_000L)
-        val adultOff =
-            com.warden.app.feature.blocker.ui.SetWebsiteProfileEnabled(
-                com.warden.app.data.models.WebsiteBlockProfile.BUILTIN_ADULT_ID,
-                enabled = false,
-            ).applyTo(withSite, 3_000L)
+    fun customWebsiteProfilesArePermanentlyActiveAndRoundTripJson() {
+        val created = CreateWebsiteProfile("custom_social", "Social Media").applyTo(Settings(), 1_000L)
+        val withSite = AddDomainToProfile("custom_social", "https://www.TikTok.com/feed").applyTo(created, 2_000L)
 
-        val matcher = WebsiteDomainMatcher.fromConfig(adultOff.websiteBlockerConfig, listOf("pornhub.com"))
+        val matcher = WebsiteDomainMatcher.fromConfig(withSite.websiteBlockerConfig, setOf("pornhub.com"))
         assertEquals("tiktok.com", matcher.matchHost("https://m.tiktok.com/video/1"))
-        assertNull("Disabled built-in profile must not block pornhub.com", matcher.matchHost("pornhub.com"))
+        assertEquals("pornhub.com", matcher.matchHost("https://pornhub.com"))
 
-        val json = com.warden.app.core.data.SettingsJsonCodec.encode(adultOff)
-        val decoded = requireNotNull(com.warden.app.core.data.SettingsJsonCodec.decodeOrNull(json))
+        val json = SettingsJsonCodec.encode(withSite)
+        val decoded = requireNotNull(SettingsJsonCodec.decodeOrNull(json))
         assertEquals(2, decoded.websiteBlockerConfig.effectiveProfiles().size)
         assertEquals("Social Media", decoded.websiteBlockerConfig.effectiveProfiles()[1].name)
         assertEquals(listOf("tiktok.com"), decoded.websiteBlockerConfig.effectiveProfiles()[1].domains)

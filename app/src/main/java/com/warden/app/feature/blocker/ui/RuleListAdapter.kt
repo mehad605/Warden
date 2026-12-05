@@ -147,21 +147,15 @@ internal class RuleListAdapter(
             spec: RuleItemSpec,
             onActionClick: (RuleItemSpec) -> Unit,
         ) {
-            val ctx = binding.root.context
-            val iconRes =
-                if (spec.actionKind == RuleActionKind.ENABLE_BUILTIN) {
-                    R.drawable.baseline_refresh_24
-                } else {
-                    R.drawable.baseline_close_24
-                }
-            val descRes =
-                when (spec.actionKind) {
-                    RuleActionKind.DELETE -> R.string.cd_delete_entry_fmt
-                    RuleActionKind.DISABLE_BUILTIN -> R.string.cd_disable_builtin_fmt
-                    RuleActionKind.ENABLE_BUILTIN -> R.string.cd_enable_builtin_fmt
-                }
-            binding.btnRuleAction.setImageResource(iconRes)
-            binding.btnRuleAction.contentDescription = ctx.getString(descRes, spec.label)
+            if (spec.actionKind == RuleActionKind.NONE) {
+                binding.btnRuleAction.visibility = View.GONE
+                binding.btnRuleAction.setOnClickListener(null)
+                return
+            }
+            binding.btnRuleAction.visibility = View.VISIBLE
+            binding.btnRuleAction.setImageResource(R.drawable.baseline_close_24)
+            binding.btnRuleAction.contentDescription =
+                binding.root.context.getString(R.string.cd_delete_entry_fmt, spec.label)
             binding.btnRuleAction.setOnClickListener { onActionClick(spec) }
         }
     }

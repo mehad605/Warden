@@ -16,9 +16,8 @@ enum class RuleBadgeKind {
 
 /** Action semantics for a rule row, used to render its icon and TalkBack description lazily. */
 enum class RuleActionKind {
+    NONE,
     DELETE,
-    DISABLE_BUILTIN,
-    ENABLE_BUILTIN,
 }
 
 /** Single data item passed into [RuleListFormatter] for dictionary sorting and letter grouping. */
