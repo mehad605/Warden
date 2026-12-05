@@ -22,7 +22,7 @@ When Focus Shield is armed, Warden checks visible text against your Blocked list
 1. **Safe Phrases run first:** Any phrase in your Safe list is masked out before checking blocked words. For example, if you block `shorts` and add `basketball shorts` to Safe Phrases, pages talking about basketball shorts will not trigger a block.
 2. **Match modes:**
    - **Exact word** matches standalone words or whole phrases (`magi` does not match `magic`).
-   - **Anywhere** matches even inside longer words (`porn` matches inside `xporn`).
+   - **Anywhere** matches even inside longer words (`reel` matches inside `newsreel`).
 3. **Grace Window:** By default Warden waits 2 seconds after spotting a blocked word, then re-checks the screen. If you already left or scrolled past it, nothing happens. If it is still there (or Grace is set to `0s`), Warden returns you to the home screen.
 
 ## Self-Protection
