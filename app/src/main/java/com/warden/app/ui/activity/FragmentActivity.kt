@@ -7,9 +7,9 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.lifecycle.lifecycleScope
-import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.warden.app.R
 import com.warden.app.feature.blocker.ui.KeywordBlockerFragment
+import com.warden.app.ui.legal.LegalConsentDialog
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -30,14 +30,17 @@ class FragmentActivity : AppCompatActivity() {
 
         val shouldMountFresh = savedInstanceState == null
         lifecycleScope.launch {
-            val agreed =
+            val consentState =
                 withContext(Dispatchers.IO) {
-                    getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-                        .getBoolean(KEY_AGREED_TO_TERMS, false)
+                    val prefs = getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+                    val agreed = prefs.getBoolean(KEY_AGREED_TO_TERMS, false)
+                    val version = prefs.getInt(KEY_LEGAL_VERSION, 0)
+                    Pair(agreed, version)
                 }
             if (isFinishing || isDestroyed) return@launch
-            if (!agreed) {
-                showDisclaimerDialog(shouldMountFresh)
+            val (previouslyAgreed, acceptedVersion) = consentState
+            if (!previouslyAgreed || acceptedVersion < CURRENT_LEGAL_VERSION) {
+                showDisclaimerDialog(shouldMountFresh, showOnboardingOnAccept = !previouslyAgreed)
             } else if (shouldMountFresh) {
                 mountMainFragment()
             }
@@ -52,22 +55,24 @@ class FragmentActivity : AppCompatActivity() {
         }
     }
 
-    private fun showDisclaimerDialog(shouldMountFresh: Boolean) {
-        MaterialAlertDialogBuilder(this)
-            .setTitle(R.string.disclaimer_title)
-            .setMessage(R.string.disclaimer_message)
-            .setPositiveButton(R.string.disclaimer_agree) { _, _ ->
+    private fun showDisclaimerDialog(
+        shouldMountFresh: Boolean,
+        showOnboardingOnAccept: Boolean,
+    ) {
+        LegalConsentDialog.showMandatoryGate(
+            context = this,
+            onAccepted = {
                 lifecycleScope.launch(Dispatchers.IO) {
                     getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
                         .edit()
                         .putBoolean(KEY_AGREED_TO_TERMS, true)
+                        .putInt(KEY_LEGAL_VERSION, CURRENT_LEGAL_VERSION)
                         .apply()
                 }
-                if (shouldMountFresh) mountMainFragment(showOnboarding = true)
-            }
-            .setNegativeButton(R.string.disclaimer_exit) { _, _ -> finish() }
-            .setCancelable(false)
-            .show()
+                if (shouldMountFresh) mountMainFragment(showOnboarding = showOnboardingOnAccept)
+            },
+            onDeclined = { finish() },
+        )
     }
 
     private fun mountMainFragment(showOnboarding: Boolean = false) {
@@ -79,5 +84,9 @@ class FragmentActivity : AppCompatActivity() {
     companion object {
         private const val PREFS_NAME = "app_prefs"
         private const val KEY_AGREED_TO_TERMS = "agreed_to_terms"
+        private const val KEY_LEGAL_VERSION = "legal_consent_version"
+
+        /** Incremented whenever mandatory legal terms or privacy disclosures expand. */
+        const val CURRENT_LEGAL_VERSION: Int = 2
     }
 }

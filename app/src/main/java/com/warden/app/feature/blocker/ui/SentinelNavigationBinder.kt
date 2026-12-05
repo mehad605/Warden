@@ -19,11 +19,13 @@ internal class SentinelNavigationBinder(
     private val binding: FragmentKeywordBlockerBinding,
     private val onToggleShieldOrb: () -> Unit,
     private val onOpenGuide: () -> Unit,
+    private val onOpenLegalTerms: () -> Unit,
 ) {
-    /** Wires guide triggers, Focus Shield orb, quick-stat jump scrolls, and Rules 3-way switcher. */
+    /** Wires guide triggers, legal viewer, Focus Shield orb, quick-stat jump scrolls, and Rules switcher. */
     fun bindListeners() {
         binding.btnOpenGuide.setOnClickListener { onOpenGuide() }
         binding.tabVault.cardReplayGuide.setOnClickListener { onOpenGuide() }
+        binding.tabVault.cardLegalTerms.setOnClickListener { onOpenLegalTerms() }
         binding.tabShield.orbShieldButton.setOnClickListener { onToggleShieldOrb() }
 
         binding.tabShield.tileStatBlocked.setOnClickListener {
@@ -44,11 +46,6 @@ internal class SentinelNavigationBinder(
             binding.tabRules.panelWhitelistWords.visibility = if (checkedId == R.id.btn_mode_whitelist) View.VISIBLE else View.GONE
             binding.tabRules.panelWebsites.visibility = if (checkedId == R.id.btn_mode_websites) View.VISIBLE else View.GONE
         }
-    }
-
-    /** Scrolls the unified dashboard smoothly back to the top. */
-    fun scrollToTop() {
-        binding.scrollContent.smoothScrollTo(0, 0)
     }
 
     /** Updates header Accessibility status subtitle and warning banner. */

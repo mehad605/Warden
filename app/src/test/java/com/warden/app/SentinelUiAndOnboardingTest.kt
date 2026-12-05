@@ -4,7 +4,9 @@ import android.app.Application
 import android.content.Context
 import android.os.Looper
 import android.view.View
+import android.widget.CheckBox
 import android.widget.TextView
+import androidx.appcompat.app.AlertDialog
 import androidx.test.core.app.ApplicationProvider
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.button.MaterialButtonToggleGroup
@@ -20,6 +22,7 @@ import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import org.robolectric.shadows.ShadowDialog
 
 /**
  * Robolectric UI tests verifying the unified single-page Sentinel dashboard (zero bottom
@@ -37,6 +40,7 @@ class SentinelUiAndOnboardingTest {
         app.getSharedPreferences("app_prefs", Context.MODE_PRIVATE)
             .edit()
             .putBoolean("agreed_to_terms", true)
+            .putInt("legal_consent_version", FragmentActivity.CURRENT_LEGAL_VERSION)
             .commit()
     }
 
@@ -74,7 +78,7 @@ class SentinelUiAndOnboardingTest {
     }
 
     @Test
-    fun spotlightOnboardingWalksAcrossAllFiveStepsOnUnifiedPage() {
+    fun spotlightOnboardingWalksAcrossAllSixStepsOnUnifiedPage() {
         val activity = Robolectric.buildActivity(FragmentActivity::class.java).setup().get()
         awaitMainLooper()
 
@@ -84,31 +88,54 @@ class SentinelUiAndOnboardingTest {
         val badge = requireNotNull(activity.findViewById<TextView>(R.id.tv_guide_step_badge))
         val nextBtn = requireNotNull(activity.findViewById<MaterialButton>(R.id.btn_guide_next))
 
-        assertEquals("Step 1 of 5", badge.text.toString())
+        assertEquals("Step 1 of 6", badge.text.toString())
 
-        repeat(2) {
-            nextBtn.performClick()
-            shadowOf(Looper.getMainLooper()).idle()
-        }
-        assertEquals("Step 3 of 5", badge.text.toString())
+        // Step 2: Blocked words & match modes
+        nextBtn.performClick()
+        shadowOf(Looper.getMainLooper()).idle()
+        assertEquals("Step 2 of 6", badge.text.toString())
         assertEquals(View.VISIBLE, activity.findViewById<View>(R.id.panel_blocked_words).visibility)
 
-        // Step 4 auto-switches Rules panel to Websites
+        // Step 3: Safe phrases (auto-switches Rules panel to Safe)
         nextBtn.performClick()
         shadowOf(Looper.getMainLooper()).idle()
-        assertEquals("Step 4 of 5", badge.text.toString())
+        assertEquals("Step 3 of 6", badge.text.toString())
+        assertEquals(View.VISIBLE, activity.findViewById<View>(R.id.panel_whitelist_words).visibility)
+
+        // Step 4: Permanent Website Lists (auto-switches Rules panel to Websites)
+        nextBtn.performClick()
+        shadowOf(Looper.getMainLooper()).idle()
+        assertEquals("Step 4 of 6", badge.text.toString())
         assertEquals(View.VISIBLE, activity.findViewById<View>(R.id.panel_websites).visibility)
 
-        // Step 5 final step
+        // Step 5: Grace Window
         nextBtn.performClick()
         shadowOf(Looper.getMainLooper()).idle()
-        assertEquals("Step 5 of 5", badge.text.toString())
+        assertEquals("Step 5 of 6", badge.text.toString())
+
+        // Step 6: Security Locks & Backups
+        nextBtn.performClick()
+        shadowOf(Looper.getMainLooper()).idle()
+        assertEquals("Step 6 of 6", badge.text.toString())
         assertEquals(activity.getString(R.string.guide_done), nextBtn.text.toString())
         assertNotNull(activity.findViewById<View>(R.id.card_spotlight_tooltip))
 
         nextBtn.performClick()
         shadowOf(Looper.getMainLooper()).idle()
         assertNull(activity.findViewById<View>(R.id.card_spotlight_tooltip))
+    }
+
+    @Test
+    fun legalTermsCardOpensReadOnlyPrivacyAndLiabilityViewer() {
+        val activity = Robolectric.buildActivity(FragmentActivity::class.java).setup().get()
+        awaitMainLooper()
+
+        activity.findViewById<View>(R.id.card_legal_terms).performClick()
+        shadowOf(Looper.getMainLooper()).idle()
+
+        val dialog = requireNotNull(ShadowDialog.getLatestDialog() as? AlertDialog)
+        val checkbox = requireNotNull(dialog.findViewById<CheckBox>(R.id.cb_accept_legal))
+        assertEquals("Read-only legal viewer must hide consent checkbox", View.GONE, checkbox.visibility)
     }
 
     @Test

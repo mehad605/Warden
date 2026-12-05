@@ -19,6 +19,7 @@ import com.warden.app.data.models.Settings
 import com.warden.app.databinding.FragmentKeywordBlockerBinding
 import com.warden.app.feature.onboarding.ui.OnboardingSpotlightController
 import com.warden.app.services.WardenService
+import com.warden.app.ui.legal.LegalConsentDialog
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 
@@ -86,6 +87,7 @@ class KeywordBlockerFragment : Fragment() {
                 binding = binding,
                 onToggleShieldOrb = ::toggleShieldFromOrb,
                 onOpenGuide = ::showOnboardingGuide,
+                onOpenLegalTerms = { LegalConsentDialog.showReadOnly(requireContext()) },
             )
         bindCoreListeners()
         observeSettings()
@@ -166,7 +168,6 @@ class KeywordBlockerFragment : Fragment() {
                 rootContainer = binding.spotlightOverlayHost,
                 scrollContainer = binding.scrollContent,
                 steps = SentinelSpotlightSteps.build(binding),
-                onSelectTab = { if (it == 0) navigationBinder?.scrollToTop() },
                 isAccessibilityEnabled = { container.accessibilityChecker.isServiceEnabled(WardenService::class.java) },
                 onOpenAccessibilitySettings = {
                     container.accessibilityChecker.openAccessibilitySettings(requireContext(), WardenService::class.java)

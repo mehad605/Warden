@@ -1,88 +1,33 @@
-# Configuration Reference
+# Settings & Backup Reference
 
-A complete reference for every persisted setting in `Settings` (`filesDir/datastore/settings.json`).
-
----
+Every setting Warden stores locally in `filesDir/datastore/settings.json`.
 
 ## Keyword Blocker
 
-### `keywordBlockerConfig.isActive` (`Boolean`, default: `false`)
-Toggles keyword scanning on or off. Self-protection remains active while the Accessibility Service is enabled.
+- **Focus Shield (`keywordBlockerConfig.isActive`, default `false`):** Turns keyword and phrase scanning on or off. Permanent website blocking stays active either way.
+- **Blocked words & match modes (`blockedEntries`):** Each entry stores a normalized word or phrase, whether it matches as `exact` or `contains` (Anywhere), and when it was added.
+- **Safe phrases (`whitelistedKeywords`):** Phrases masked out before blocked words are checked so legitimate content (like work pages or application forms) is not blocked by mistake.
 
-### `keywordBlockerConfig.blockedKeywords` (`List<String>`, default: `[]`)
-Normalized lowercase words or phrases. Compiled into a single case-insensitive whole-word alternation regex (`(?<!\w)(?:...)+(?!\w)`) and matched against visible `text` and `contentDescription` nodes in non-ignored apps.
+## Website Lists
 
-### `keywordBlockerConfig.whitelistedKeywords` (`List<String>`, default: `[]`)
-Phrases masked out of scanned text *before* blocked keywords are checked. Use this to prevent false positives (e.g., block `"shorts"` while whitelisting `"cargo shorts"`).
+- **Built-in Adult Sites:** Always on (46,725 domains). Cannot be disabled or removed.
+- **Custom Website Lists (`websiteBlockerConfig.profiles`):** Any lists and domains you create are permanently active and cannot be turned off or deleted inside the app.
 
-### `keywordBlockerConfig.ignoredApps` (`List<String>`, default: `[]`)
-Package names permanently exempt from keyword scanning. Managed through the dashboard's ignored-apps list and AI Gatekeeper dialogs.
+## Grace Window
 
----
+- **`ignoreGracePeriodSeconds` (default `2`, range `0` to `5`):** How many seconds Warden waits after detecting a blocked keyword before re-checking and returning you home. Setting `0` kicks you home immediately. Blocked websites always redirect right away with `0s` delay.
 
-## Grace Period
+## Settings Password
 
-### `ignoreGracePeriodSeconds` (`Int`, default: `2`)
-Seconds Warden waits after detecting a blocked keyword before re-scanning and pressing Home.
-- `0` — immediate Home press on first detection.
-- `2` (default) — 2-second re-check window to tolerate transient UI elements.
-
----
-
-## Password Protection
-
-### `passwordHash` (`String?`, default: `null`)
-Lowercase SHA-256 hex digest of the user's configuration password (`PasswordPolicy`). Gates sensitive settings changes (removing keywords, changing grace period, disabling anti-uninstall, resetting `noCount`, modifying API key).
-
-Password validation rules (`PasswordPolicy`):
-- Minimum **6 characters**
-- At least **1 letter**
-- At least **1 digit**
-
-Warden stores only the hash locally and cannot recover forgotten passwords.
-
----
-
-## AI Gatekeeper (Gemini)
-
-### `geminiApiKey` (`String?`, default: `null`)
-Google Gemini API key from [Google AI Studio](https://aistudio.google.com/app/apikey). Stored locally in `settings.json` and sent only to `https://generativelanguage.googleapis.com` over HTTPS (`HttpGeminiGatekeeperClient`).
-
-### `selectedGeminiModel` (`String`, default: `""`, runtime fallback `"models/gemini-1.5-flash"`)
-Active Gemini model used for gatekeeper evaluations. When empty, `BlockerViewModel` and `HttpGeminiGatekeeperClient` fall back to `"models/gemini-1.5-flash"`.
-
-### `availableGeminiModels` (`List<String>`, default: `[]`)
-Cached list of `generateContent`-capable models fetched when the user saves or refreshes their API key.
-
-### `noCount` (`Int`, default: `0`)
-Cumulative count of AI rejections. Sent in every evaluation prompt as credibility context; resettable from settings (password-gated when a password is set).
-
-### `temporaryIgnoredApps` (`Map<String, Long>`, default: `{}`)
-Map of `packageName -> expiryEpochMillis` for AI-approved temporary app exemptions (5–60 minutes).
-
-### `blockerDisabledUntil` (`Long`, default: `0L`)
-Epoch timestamp (ms) until which global keyword scanning is paused following an AI-approved full pause (5–15 minutes).
-
----
+- **`passwordHash` (default `null`):** Stored locally as a SHA-256 hash. Must be at least 6 characters with at least one letter and one number.
+- When set, it guards pausing keyword blocking, removing blocked words, adding safe phrases, weakening rules, changing the grace window, and turning off Anti-Uninstall.
+- Warden cannot recover a forgotten password.
 
 ## Anti-Uninstall Protection
 
-### `antiUninstallEnabled` (`Boolean`, default: `false`)
-Enables Device Administrator registration (`WardenDeviceAdminReceiver`) and the accessibility-based deactivation guard. See [Anti-Uninstall](anti-uninstall.md).
+- **`antiUninstallEnabled` (default `false`):** Enables Device Administrator registration and settings-screen protection. See [Anti-Uninstall](anti-uninstall.md).
 
-### `deviceAdminActivationRequestedAt` (`Long`, default: `0L`)
-Timestamp (ms) when Warden opened the system Device Admin consent prompt, granting a 180-second grace window so self-protection does not block activation.
+## Offline Backups (Export & Import)
 
----
-
-## Export & Import (Backup)
-
-Handled off the main thread by `BackupDialogController` using Android's Storage Access Framework (`CreateDocument` / `OpenDocument`) and `SettingsJsonCodec`.
-
-### Export
-- Exports keywords, whitelist, ignored apps, grace period, and model preferences via `SettingsJsonCodec.prepareForExport()`.
-- **Anti-uninstall reset:** Export always resets `antiUninstallEnabled = false` and `deviceAdminActivationRequestedAt = 0L` so importing on another device never claims active Device Admin before system registration.
-- **Secrets opt-in:** Exporting `passwordHash` and `geminiApiKey` is optional — the user explicitly chooses whether to include sensitive credentials before writing the JSON file.
-
-### Import (Merge-Only)
-- Importing a backup **merges** keywords, whitelisted phrases, and ignored apps into existing settings rather than silently wiping existing rules, and safely restores optional fields using `SettingsJsonCodec` defaults for any missing keys.
+- **Export:** Saves your words, safe phrases, website lists, and grace period to a JSON file via Android's file picker. Including your password hash is optional. Anti-uninstall is always reset to `false` in exports so importing on a new phone does not misreport Device Admin state.
+- **Import (Merge-Only):** Importing a backup merges rules into your existing setup instead of wiping what you already have.

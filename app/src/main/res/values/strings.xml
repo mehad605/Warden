@@ -70,7 +70,7 @@
     <string name="safe_phrases_label">Safe</string>
     <string name="websites_label">Websites</string>
     <string name="match_mode_exact_option">Exact word</string>
-    <string name="match_mode_contains_option">Anywhere in text</string>
+    <string name="match_mode_contains_option">Anywhere</string>
     <string name="match_mode_helper">Exact: blocks “magi” but not “magic”. Anywhere: blocks “porn” even inside “xporn”.</string>
     <string name="badge_exact">Exact</string>
     <string name="badge_anywhere">Anywhere</string>
@@ -134,34 +134,47 @@
     <string name="replay_guide_title">Interactive Guide</string>
     <string name="replay_guide_subtitle">Walk through every control on this page</string>
     <string name="replay_action">Start</string>
-    <string name="version_footer">Warden v3.0.0 · 100% Offline Content Shield</string>
+    <string name="legal_card_title">Privacy Policy &amp; Legal Terms</string>
+    <string name="legal_card_subtitle">Offline privacy policy, risks, and liability disclaimer</string>
+    <string name="view_action">Read</string>
+    <string name="close_action">Close</string>
+    <string name="version_footer">Warden v3.1.0 · Offline Focus Shield</string>
     <string name="alert_banner_badge_blocked">BLOCKED</string>
     <string name="alert_banner_default_title">Warden Shield</string>
     <string name="alert_banner_blocked_title_fmt">“%1$s”</string>
     <string name="alert_banner_snippet_fmt">“%1$s”</string>
 
-    <!-- Interactive Spotlight Onboarding Tour (5 Steps on Unified Page) -->
+    <!-- Interactive Spotlight Onboarding Tour (6 Steps on Unified Page) -->
     <string name="guide_step_fmt">Step %1$d of %2$d</string>
     <string name="guide_skip">Skip</string>
     <string name="guide_back">Back</string>
     <string name="guide_next">Next</string>
-    <string name="guide_done">Start Guarding</string>
-    <string name="guide_step1_title">Your 100% Offline Focus Shield</string>
-    <string name="guide_step1_body">Toggle keyword blocking right here. Everything runs completely offline with zero network permissions, and your blocked websites stay permanently active.</string>
+    <string name="guide_done">Got It</string>
+    <string name="guide_step1_title">Turn On Focus Shield</string>
+    <string name="guide_step1_body">Use this switch to arm or pause keyword blocking. Everything runs on your phone with zero internet permissions. Blocked websites stay on permanently even when keyword blocking is paused.</string>
     <string name="guide_step1_cta">Enable Accessibility Permission</string>
-    <string name="guide_step2_title">Blocked, Safe &amp; Websites</string>
-    <string name="guide_step2_body">Everything lives on one unified page. Switch between Blocked words, Safe phrases (exceptions like “basketball shorts”), and Permanent Website Lists right here.</string>
-    <string name="guide_step3_title">Match Modes &amp; Multi-Word Phrases</string>
-    <string name="guide_step3_body">Choose Exact word (blocks “magi” without blocking “magic”) or Anywhere in text (blocks “porn” inside “xporn”), add phrases, and tap any badge to switch modes inline.</string>
+    <string name="guide_step2_title">Blocked Words &amp; Match Modes</string>
+    <string name="guide_step2_body">Add words or phrases you want blocked across your apps. Exact word blocks “magi” without blocking “magic”. Anywhere in text catches words even inside longer text. Pick specific words carefully so everyday pages like job or school forms are not interrupted.</string>
+    <string name="guide_step3_title">Safe Phrases Prevent False Triggers</string>
+    <string name="guide_step3_body">Add exceptions here so legitimate pages stay usable. For example, you can block “shorts” while allowing “basketball shorts”, or allow common wording found on work and application forms.</string>
     <string name="guide_step4_title">Permanent Website Lists</string>
-    <string name="guide_step4_body">The built-in Adult Sites list (46,000+ domains) and any custom list you create via + New List are always on and can never be disabled. Opening a blocked site redirects instantly to “You can’t access this site”.</string>
-    <string name="guide_step5_title">Security Locks &amp; Offline Backups</string>
-    <string name="guide_step5_body">Set a Settings Password to guard pausing words or deleting rules, enable Anti-Uninstall protection, and export merge-safe backups. Replay this tour anytime via the ? button.</string>
+    <string name="guide_step4_body">The built-in Adult Sites list (46,000+ domains) and any custom list you create with + New List are always active and cannot be turned off or removed. Opening a blocked site redirects right away to a local “You can’t access this site” page.</string>
+    <string name="guide_step5_title">Grace Window for Keywords</string>
+    <string name="guide_step5_body">Pick how many seconds (0s to 5s) Warden waits after spotting a blocked word before sending you Home, so brief mentions do not kick you out immediately. Blocked websites always redirect right away with zero delay.</string>
+    <string name="guide_step6_title">Password, Anti-Uninstall &amp; Backups</string>
+    <string name="guide_step6_body">Set a Settings Password to guard pausing words or deleting rules, enable Anti-Uninstall if you want extra lock-in (remember your password), export offline backups, or re-read the Privacy Policy and Terms anytime below.</string>
 
-    <!-- Disclaimer -->
-    <string name="disclaimer_title">Disclaimer &amp; Warning</string>
-    <string name="disclaimer_message">Warning: This app is strictly for those struggling with digital habits. Once you install and enable protection, you may not be able to uninstall it. You cannot just click uninstall, and if you grant Device Administrator privileges, even standard ADB methods may fail. There is a way to uninstall it, but it is intentionally hidden. Install and use this app at your own risk.\n\nThis app runs completely offline with zero network permissions and never collects or transmits any personal data.\n\nBy continuing, you agree not to hold the developer accountable for any issues or inability to uninstall the app.</string>
-    <string name="disclaimer_agree">I Agree</string>
+    <!-- Legal Terms, Privacy Policy & Risk Waiver -->
+    <string name="disclaimer_title">Terms, Privacy &amp; Risk Notice</string>
+    <string name="legal_viewer_title">Privacy Policy &amp; Terms of Use</string>
+    <string name="legal_section_risks_title">1. Strict Blocking &amp; Real-World Risks</string>
+    <string name="legal_section_risks_body">Warden is built to be strict and hard to bypass in the moment. Please understand these trade-offs before continuing:\n\n• Blocked words apply across all apps on your phone. If a blocked word shows up on a job application, university or government form, medical portal, bank page, or work email, Warden will close that screen unless you chose specific words carefully or added a Safe Phrase first.\n• Website blocks are permanent. Once a website is in the built-in adult list or any custom list you create, it cannot be disabled or removed inside the app.\n• Anti-Uninstall and Device Administrator locks make removing Warden intentionally difficult. If you forget your password, uninstalling may require booting into Android Safe Mode or using ADB from a computer.</string>
+    <string name="legal_section_privacy_title">2. Privacy Policy (Completely Offline)</string>
+    <string name="legal_section_privacy_body">Warden runs completely offline and requests zero internet or network permissions. It has no backend server, no accounts, no ads, no analytics, and no tracking.\n\nAndroid Accessibility permission is used strictly in memory on your device to match visible screen text against your local word and website lists. Warden never records, logs, stores, or transmits your screen contents or personal data anywhere. Your settings stay stored locally on your device unless you manually export a backup file.</string>
+    <string name="legal_section_liability_title">3. Terms of Use, No Warranty &amp; Zero Liability</string>
+    <string name="legal_section_liability_body">Warden is free, open-source software provided strictly “AS IS” and “AS AVAILABLE”, without warranty of any kind, express or implied.\n\nYou install, configure, and use Warden completely at your own risk. To the fullest extent permitted by law, the author and contributors are never liable for any direct, indirect, incidental, special, consequential, or punitive damages of any kind, including device lockouts, inability to uninstall the app, interrupted forms or applications, missed deadlines, lost work or data, blocked access to essential apps or websites, or anything else that happens to your phone, accounts, or data.</string>
+    <string name="legal_accept_checkbox">I have read and accept the Privacy Policy, Terms of Use, and Risks. I understand I use Warden entirely at my own risk and that the developer has zero liability.</string>
+    <string name="disclaimer_agree">I Understand &amp; Agree</string>
     <string name="disclaimer_exit">Exit</string>
 
     <!-- Keywords & Whitelist -->
