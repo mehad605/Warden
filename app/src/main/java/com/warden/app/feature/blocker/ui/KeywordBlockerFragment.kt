@@ -1,6 +1,5 @@
 package com.warden.app.feature.blocker.ui
 
-import android.net.Uri
 import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
@@ -16,18 +15,15 @@ import androidx.lifecycle.repeatOnLifecycle
 import com.warden.app.R
 import com.warden.app.core.di.AppContainer
 import com.warden.app.core.di.AppContainerProvider
-import com.warden.app.core.platform.LaunchableApp
 import com.warden.app.data.models.Settings
 import com.warden.app.databinding.FragmentKeywordBlockerBinding
-import com.warden.app.feature.gatekeeper.domain.GatekeeperVerdict
-import com.warden.app.feature.gatekeeper.ui.GatekeeperDialogMode
 import com.warden.app.feature.onboarding.ui.OnboardingSpotlightController
 import com.warden.app.services.WardenService
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 
 /**
- * Main Sentinel dashboard fragment wiring [FragmentKeywordBlockerBinding] (Shield / Rules / Vault),
+ * Single unified offline Sentinel dashboard fragment wiring [FragmentKeywordBlockerBinding],
  * [BlockerViewModel], [DashboardControllers], and [OnboardingSpotlightController].
  */
 class KeywordBlockerFragment : Fragment() {
@@ -36,20 +32,14 @@ class KeywordBlockerFragment : Fragment() {
 
     private val container: AppContainer by lazy { (requireContext().applicationContext as AppContainerProvider).container }
     private val viewModel: BlockerViewModel by activityViewModels {
-        BlockerViewModel.Factory(container.settingsRepository, container.gatekeeperClient, container.clock)
+        BlockerViewModel.Factory(container.settingsRepository, container.clock)
     }
 
     private var isUpdatingUi = false
     private var pendingExportJson: String? = null
-    private var onImagePickedCallback: ((Uri) -> Unit)? = null
     private var controllers: DashboardControllers? = null
     private var navigationBinder: SentinelNavigationBinder? = null
     private var spotlightController: OnboardingSpotlightController? = null
-
-    private val selectImageLauncher =
-        registerForActivityResult(ActivityResultContracts.GetContent()) { uri ->
-            uri?.let { onImagePickedCallback?.invoke(it) }
-        }
 
     private val exportLauncher =
         registerForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
@@ -84,7 +74,6 @@ class KeywordBlockerFragment : Fragment() {
         controllers =
             DashboardControllers.create(
                 context = requireContext(),
-                layoutInflater = layoutInflater,
                 scope = viewLifecycleOwner.lifecycleScope,
                 binding = binding,
                 container = container,
@@ -100,7 +89,6 @@ class KeywordBlockerFragment : Fragment() {
             )
         bindCoreListeners()
         observeSettings()
-        viewLifecycleOwner.lifecycleScope.launch { container.installedAppsProvider.loadLaunchableApps() }
         if (savedInstanceState == null && arguments?.getBoolean(ARG_SHOW_ONBOARDING, false) == true) {
             showOnboardingGuide()
         }
@@ -111,18 +99,11 @@ class KeywordBlockerFragment : Fragment() {
         val enabled = container.accessibilityChecker.isServiceEnabled(WardenService::class.java)
         navigationBinder?.renderAccessibilityStatus(enabled)
         controllers?.antiUninstallController?.syncWithSystemState(viewModel.settings.value.antiUninstallEnabled)
-        controllers?.ignoredAppsBinder?.onResume()
-    }
-
-    override fun onPause() {
-        super.onPause()
-        controllers?.stopTimers()
     }
 
     override fun onDestroyView() {
         spotlightController?.dismiss()
         spotlightController = null
-        controllers?.stopTimers()
         controllers = null
         navigationBinder = null
         _binding = null
@@ -137,12 +118,6 @@ class KeywordBlockerFragment : Fragment() {
                 runWithoutListenerFeedback { binding.tabVault.switchAntiUninstall.isChecked = checked }
             },
             startActivity = { startActivity(it) },
-            requestPickImage = { callback ->
-                onImagePickedCallback = callback
-                selectImageLauncher.launch("image/*")
-            },
-            openGatekeeper = ::openGatekeeperDialog,
-            onGatekeeperApproved = ::applyGatekeeperApproval,
             onExportClicked = ::triggerExport,
             onImportClicked = { importLauncher.launch(IMPORT_MIME_TYPES) },
         )
@@ -165,17 +140,24 @@ class KeywordBlockerFragment : Fragment() {
     private fun toggleShieldFromOrb() = handleBlockerToggle(!viewModel.settings.value.keywordBlockerConfig.isActive)
 
     private fun handleBlockerToggle(desiredActive: Boolean) {
-        if (!desiredActive) {
-            runWithoutListenerFeedback { binding.tabShield.switchEnableBlocker.isChecked = true }
-            openGatekeeperDialog(GatekeeperDialogMode.PAUSE_BLOCKER, null)
-        } else {
+        if (desiredActive) {
             viewModel.dispatch(BlockerAction.SetBlockerActive(true))
-            binding.tabShield.tvBlockerBadge.visibility = View.VISIBLE
+            return
+        }
+        if (viewModel.settings.value.passwordHash != null) {
+            runWithoutListenerFeedback { binding.tabShield.switchEnableBlocker.isChecked = true }
+            controllers?.passwordDialogs?.showVerifyDialog(
+                title = getString(R.string.password_prompt_title),
+                message = getString(R.string.password_required_to_pause),
+            ) {
+                viewModel.dispatch(BlockerAction.SetBlockerActive(false))
+            }
+        } else {
+            viewModel.dispatch(BlockerAction.SetBlockerActive(false))
         }
     }
 
     private fun showOnboardingGuide() {
-        val tabs = SentinelNavigationBinder.Tab.entries
         spotlightController?.dismiss()
         spotlightController =
             OnboardingSpotlightController(
@@ -184,7 +166,7 @@ class KeywordBlockerFragment : Fragment() {
                 rootContainer = binding.spotlightOverlayHost,
                 scrollContainer = binding.scrollContent,
                 steps = SentinelSpotlightSteps.build(binding),
-                onSelectTab = { index -> navigationBinder?.selectTab(tabs[index]) },
+                onSelectTab = { if (it == 0) navigationBinder?.scrollToTop() },
                 isAccessibilityEnabled = { container.accessibilityChecker.isServiceEnabled(WardenService::class.java) },
                 onOpenAccessibilitySettings = {
                     container.accessibilityChecker.openAccessibilitySettings(requireContext(), WardenService::class.java)
@@ -204,7 +186,6 @@ class KeywordBlockerFragment : Fragment() {
             if (binding.tabShield.switchEnableBlocker.isChecked != config.isActive) {
                 binding.tabShield.switchEnableBlocker.isChecked = config.isActive
             }
-            binding.tabShield.tvBlockerBadge.visibility = if (config.isActive) View.VISIBLE else View.GONE
             binding.tabRules.sliderGracePeriod.value = settings.ignoreGracePeriodSeconds.toFloat()
             binding.tabRules.tvGraceValue.text =
                 if (settings.ignoreGracePeriodSeconds == 0) {
@@ -218,59 +199,13 @@ class KeywordBlockerFragment : Fragment() {
         controllers?.keywordsBinder?.render(config.effectiveBlockedEntries(), config.whitelistedKeywords)
         controllers?.websitesBinder?.render(settings.websiteBlockerConfig)
         controllers?.securityBinder?.render(settings)
-        controllers?.geminiBinder?.render(settings)
-        controllers?.ignoredAppsBinder?.render(config.ignoredApps, settings.temporaryIgnoredApps)
-    }
-
-    private fun openGatekeeperDialog(
-        mode: GatekeeperDialogMode,
-        targetPackage: String?,
-    ) {
-        val snapshot = viewModel.settings.value
-        if (snapshot.geminiApiKey.isNullOrEmpty()) {
-            Toast.makeText(requireContext(), R.string.configure_gemini_key_first, Toast.LENGTH_SHORT).show()
-            navigationBinder?.selectTab(SentinelNavigationBinder.Tab.VAULT)
-            return
-        }
-        controllers?.gatekeeperDialogs?.show(mode, snapshot.keywordBlockerConfig.ignoredApps, snapshot.noCount, targetPackage)
-    }
-
-    private fun applyGatekeeperApproval(
-        mode: GatekeeperDialogMode,
-        app: LaunchableApp?,
-        isRemoval: Boolean,
-        verdict: GatekeeperVerdict,
-    ) {
-        val action: BlockerAction? =
-            when (mode) {
-                GatekeeperDialogMode.PAUSE_BLOCKER -> BlockerAction.SetBlockerActive(false)
-                GatekeeperDialogMode.EXTEND_IGNORE ->
-                    app?.let {
-                        BlockerAction.ExtendTempExemption(
-                            it.packageName,
-                            verdict.durationMinutes,
-                        )
-                    }
-                GatekeeperDialogMode.TEMPORARY_IGNORE ->
-                    app?.let {
-                        if (isRemoval) {
-                            BlockerAction.RemoveAppFromIgnoreLists(it.packageName)
-                        } else {
-                            BlockerAction.GrantTempExemption(it.packageName, verdict.durationMinutes)
-                        }
-                    }
-            }
-        action?.let(viewModel::dispatch)
     }
 
     private fun triggerExport() {
         val snapshot = viewModel.settings.value
-        controllers?.backupController?.requestExport(
-            hasPassword = snapshot.passwordHash != null,
-            hasApiKey = snapshot.geminiApiKey != null,
-        ) { incPwd, incKey ->
+        controllers?.backupController?.requestExport(hasPassword = snapshot.passwordHash != null) { includePassword ->
             viewLifecycleOwner.lifecycleScope.launch {
-                pendingExportJson = viewModel.exportSettingsJson(incPwd, incKey)
+                pendingExportJson = viewModel.exportSettingsJson(includePassword)
                 exportLauncher.launch(DEFAULT_EXPORT_FILE)
             }
         }

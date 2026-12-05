@@ -8,7 +8,6 @@ import android.content.Intent
 import androidx.test.core.app.ApplicationProvider
 import com.warden.app.core.platform.AndroidAccessibilityPermissionChecker
 import com.warden.app.core.platform.CrashLogger
-import com.warden.app.feature.blocker.domain.IgnoredAppsFormatter
 import com.warden.app.feature.blocker.domain.KeywordNormalizer
 import com.warden.app.feature.security.domain.PasswordPolicy
 import com.warden.app.receivers.WardenDeviceAdminReceiver
@@ -119,28 +118,6 @@ class AppCoreFlowsCharacterizationTest {
         assertTrue(PasswordPolicy.verify("secret1", hash))
         assertFalse(PasswordPolicy.verify("wrong1", hash))
         assertTrue(PasswordPolicy.verify("anything", null))
-    }
-
-    @Test
-    fun c14_ignoredAppsFormatterBuildsRowsPrunesExpiredAndFormatsCountdown() {
-        val now = 100_000L
-        val temp =
-            mapOf(
-                "com.active.app" to now + 125_000L,
-                "com.expired.app" to now - 5_000L,
-            )
-        val rows = IgnoredAppsFormatter.buildActiveRows(listOf("com.perm.app"), temp, now)
-        assertEquals(2, rows.size)
-        assertEquals("com.perm.app", rows[0].packageName)
-        assertFalse(rows[0].isTemporary)
-        assertEquals("com.active.app", rows[1].packageName)
-        assertTrue(rows[1].isTemporary)
-        assertEquals("2m 05s", IgnoredAppsFormatter.formatRemaining(now + 125_000L, now))
-        assertEquals("0m 00s", IgnoredAppsFormatter.formatRemaining(now - 1L, now))
-
-        val pruned = IgnoredAppsFormatter.pruneExpired(temp, now)
-        assertNotNull(pruned)
-        assertEquals(setOf("com.active.app"), pruned!!.keys)
     }
 
     @Test

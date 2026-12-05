@@ -11,9 +11,8 @@ import org.json.JSONObject
 /**
  * Reflection-free JSON encoder/decoder for [Settings] backed by platform `org.json`.
  *
- * Preserves exact field names and defaults from `baseline-v1` (`datastore/settings.json`)
- * and automatically migrates legacy flat `blockedKeywords` into `MatchMode.EXACT` [BlockedEntry]
- * items without changing behavior or breaking backups.
+ * Automatically migrates legacy flat `blockedKeywords` into `MatchMode.EXACT` [BlockedEntry]
+ * items and safely ignores deprecated AI fields from older backups.
  */
 object SettingsJsonCodec {
     private const val KEY_BLOCKER_CONFIG = "keywordBlockerConfig"
@@ -27,37 +26,20 @@ object SettingsJsonCodec {
     private const val KEY_MODE = "mode"
     private const val KEY_ADDED_AT = "addedAt"
     private const val KEY_PASSWORD_HASH = "passwordHash"
-    private const val KEY_GEMINI_API_KEY = "geminiApiKey"
-    private const val KEY_NO_COUNT = "noCount"
-    private const val KEY_TEMP_IGNORED_APPS = "temporaryIgnoredApps"
-    private const val KEY_DISABLED_UNTIL = "blockerDisabledUntil"
     private const val KEY_GRACE_SECONDS = "ignoreGracePeriodSeconds"
-    private const val KEY_SELECTED_MODEL = "selectedGeminiModel"
-    private const val KEY_AVAILABLE_MODELS = "availableGeminiModels"
     private const val KEY_ANTI_UNINSTALL = "antiUninstallEnabled"
     private const val KEY_ADMIN_REQUESTED_AT = "deviceAdminActivationRequestedAt"
 
-    /** Serializes [settings] to a UTF-8 JSON string compatible with v1 and extended schemas. */
-    fun encode(settings: Settings): String {
-        val tempIgnoredJson =
-            JSONObject().apply {
-                settings.temporaryIgnoredApps.forEach { (pkg, expiry) -> put(pkg, expiry) }
-            }
-        return JSONObject().apply {
+    /** Serializes [settings] to a UTF-8 JSON string. */
+    fun encode(settings: Settings): String =
+        JSONObject().apply {
             put(KEY_BLOCKER_CONFIG, encodeBlockerConfig(settings.keywordBlockerConfig))
             put(KEY_WEBSITE_CONFIG, WebsiteConfigJsonCodec.encode(settings.websiteBlockerConfig))
             if (settings.passwordHash != null) put(KEY_PASSWORD_HASH, settings.passwordHash)
-            if (settings.geminiApiKey != null) put(KEY_GEMINI_API_KEY, settings.geminiApiKey)
-            put(KEY_NO_COUNT, settings.noCount)
-            put(KEY_TEMP_IGNORED_APPS, tempIgnoredJson)
-            put(KEY_DISABLED_UNTIL, settings.blockerDisabledUntil)
             put(KEY_GRACE_SECONDS, settings.ignoreGracePeriodSeconds)
-            put(KEY_SELECTED_MODEL, settings.selectedGeminiModel)
-            put(KEY_AVAILABLE_MODELS, JSONArray(settings.availableGeminiModels))
             put(KEY_ANTI_UNINSTALL, settings.antiUninstallEnabled)
             put(KEY_ADMIN_REQUESTED_AT, settings.deviceAdminActivationRequestedAt)
         }.toString()
-    }
 
     private fun encodeBlockerConfig(config: KeywordBlocker): JSONObject {
         val entries = config.effectiveBlockedEntries()
@@ -84,7 +66,7 @@ object SettingsJsonCodec {
 
     /**
      * Parses [rawJson] into [Settings], returning `null` if [rawJson] is not a valid JSON object.
-     * Missing or null fields fall back to [Settings] defaults; legacy `blockedKeywords` migrate to `exact`.
+     * Missing or deprecated legacy fields fall back safely to [Settings] defaults.
      */
     fun decodeOrNull(rawJson: String): Settings? {
         if (rawJson.isBlank()) return null
@@ -94,20 +76,13 @@ object SettingsJsonCodec {
             } catch (_: JSONException) {
                 return null
             }
-        val blockerObj = root.optJSONObject(KEY_BLOCKER_CONFIG)
-        val config = decodeKeywordBlocker(blockerObj)
+        val config = decodeKeywordBlocker(root.optJSONObject(KEY_BLOCKER_CONFIG))
         val websiteConfig = WebsiteConfigJsonCodec.decode(root.optJSONObject(KEY_WEBSITE_CONFIG))
         return Settings(
             keywordBlockerConfig = config,
             websiteBlockerConfig = websiteConfig,
             passwordHash = root.optNullableString(KEY_PASSWORD_HASH),
-            geminiApiKey = root.optNullableString(KEY_GEMINI_API_KEY),
-            noCount = root.optInt(KEY_NO_COUNT, 0),
-            temporaryIgnoredApps = root.optJSONObject(KEY_TEMP_IGNORED_APPS).toLongMap(),
-            blockerDisabledUntil = root.optLong(KEY_DISABLED_UNTIL, 0L),
             ignoreGracePeriodSeconds = root.optInt(KEY_GRACE_SECONDS, 2),
-            selectedGeminiModel = root.optNullableString(KEY_SELECTED_MODEL) ?: "",
-            availableGeminiModels = root.optJSONArray(KEY_AVAILABLE_MODELS).toStringList(),
             antiUninstallEnabled = root.optBoolean(KEY_ANTI_UNINSTALL, false),
             deviceAdminActivationRequestedAt = root.optLong(KEY_ADMIN_REQUESTED_AT, 0L),
         )
@@ -117,11 +92,9 @@ object SettingsJsonCodec {
     fun prepareForExport(
         current: Settings,
         includePassword: Boolean,
-        includeApiKey: Boolean,
     ): Settings =
         current.copy(
             passwordHash = if (includePassword) current.passwordHash else null,
-            geminiApiKey = if (includeApiKey) current.geminiApiKey else null,
             antiUninstallEnabled = false,
             deviceAdminActivationRequestedAt = 0L,
         )
@@ -209,17 +182,6 @@ object SettingsJsonCodec {
         return buildList(length()) {
             for (i in 0 until length()) {
                 if (!isNull(i)) add(optString(i))
-            }
-        }
-    }
-
-    private fun JSONObject?.toLongMap(): Map<String, Long> {
-        if (this == null) return emptyMap()
-        return buildMap(length()) {
-            val iter = keys()
-            while (iter.hasNext()) {
-                val key = iter.next()
-                if (!isNull(key)) put(key, optLong(key, 0L))
             }
         }
     }

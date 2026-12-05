@@ -4,11 +4,26 @@ import com.warden.app.data.models.Settings
 import com.warden.app.feature.websites.domain.WebsiteDomainMatcher
 
 /**
+ * Discriminated result of scanning visible text: either a permanently-blocked website domain
+ * (which redirects immediately to the local block page) or a blocked keyword/phrase match.
+ */
+sealed class BlockHit {
+    /** A permanently-blocked website [domain] detected in [rawToken]. */
+    data class Website(
+        val domain: String,
+        val rawToken: String,
+    ) : BlockHit()
+
+    /** A blocked word or phrase [match] subject to the configured grace window. */
+    data class Keyword(val match: KeywordMatch) : BlockHit()
+}
+
+/**
  * Thread-safe pure domain engine that holds the latest compiled [Settings] snapshot and
- * evaluates self-protection, app exemptions, keyword/phrase matches, and website domain matches.
+ * evaluates self-protection, always-on website domain blocking, and keyword/phrase matching.
  *
- * Uses differential recompilation so unrelated settings updates (like moving the Grace slider
- * or editing API settings) never recompile word regexes or rebuild the website matcher.
+ * Uses differential recompilation so unrelated settings updates never recompile regexes or
+ * rebuild the website matcher.
  */
 class BlockingDecisionEngine(
     initialSettings: Settings = Settings(),
@@ -59,7 +74,7 @@ class BlockingDecisionEngine(
             )
     }
 
-    /** Supplies the shipped built-in adult domain set (zero-copy when already a [Set]) and updates website matching. */
+    /** Supplies the shipped built-in adult domain set (zero-copy when already a [Set]). */
     fun updateBuiltinDomains(domains: Collection<String>) {
         val prev = state
         val sharedSet = toSharedSet(domains)
@@ -71,7 +86,7 @@ class BlockingDecisionEngine(
             )
     }
 
-    /** Current configured grace period in seconds (`0` means instant block). */
+    /** Current configured grace period in seconds for word/phrase matches (`0` means instant). */
     val gracePeriodSeconds: Int get() = state.settings.ignoreGracePeriodSeconds
 
     /** Current precompiled [KeywordMatcher]. */
@@ -101,33 +116,48 @@ class BlockingDecisionEngine(
         )
     }
 
-    /** Returns `true` if scanning is active (keywords or websites) and [packageName] is not exempt at [nowMs]. */
-    fun shouldScanPackage(
-        packageName: String,
-        nowMs: Long,
-    ): Boolean {
+    /** Returns `true` if permanent website domain blocking should scan [packageName]. */
+    fun shouldScanWebsites(packageName: String): Boolean =
+        packageName.isNotEmpty() && packageName != WARDEN_PACKAGE && state.websiteMatcher.hasActiveRules
+
+    /** Returns `true` if keyword/phrase blocking is armed and should scan [packageName]. */
+    fun shouldScanKeywords(packageName: String): Boolean {
         val current = state
-        val hasAnyRules = current.matcher.hasBlockedKeywords || current.websiteMatcher.hasActiveRules
-        val isActiveAndEnabled =
-            current.settings.keywordBlockerConfig.isActive &&
-                nowMs >= current.settings.blockerDisabledUntil &&
-                hasAnyRules
-        val isTargetPackage =
+        return current.settings.keywordBlockerConfig.isActive &&
+            current.matcher.hasBlockedKeywords &&
             packageName.isNotEmpty() &&
-                packageName != WARDEN_PACKAGE &&
-                !current.ignoredApps.contains(packageName)
-        if (!isActiveAndEnabled || !isTargetPackage) return false
-        val tempExpiry = current.settings.temporaryIgnoredApps[packageName]
-        return tempExpiry == null || nowMs >= tempExpiry
+            packageName != WARDEN_PACKAGE &&
+            !current.ignoredApps.contains(packageName)
     }
 
-    /** Evaluates both word/phrase rules and website domain rules against [text]. */
-    fun findMatch(text: String): KeywordMatch? {
+    /** Returns `true` if either permanent website blocking or keyword blocking should scan [packageName]. */
+    fun shouldScanPackage(packageName: String): Boolean = shouldScanWebsites(packageName) || shouldScanKeywords(packageName)
+
+    /** Evaluates permanent website blocking first, then keyword/phrase blocking against [text]. */
+    fun findBlockHit(
+        text: String,
+        scanWebsites: Boolean,
+        scanKeywords: Boolean,
+    ): BlockHit? {
         val current = state
-        current.matcher.findMatch(text)?.let { return it }
-        val domainHit = current.websiteMatcher.findMatchInText(text) ?: return null
-        return KeywordMatch(keyword = domainHit.matchedDomain, context = domainHit.rawToken)
+        if (scanWebsites) {
+            current.websiteMatcher.findMatchInText(text)?.let {
+                return BlockHit.Website(domain = it.matchedDomain, rawToken = it.rawToken)
+            }
+        }
+        if (scanKeywords) {
+            current.matcher.findMatch(text)?.let { return BlockHit.Keyword(it) }
+        }
+        return null
     }
+
+    /** Convenience matcher checking both websites and keywords against [text]. */
+    fun findMatch(text: String): KeywordMatch? =
+        when (val hit = findBlockHit(text, scanWebsites = true, scanKeywords = true)) {
+            is BlockHit.Website -> KeywordMatch(keyword = hit.domain, context = hit.rawToken)
+            is BlockHit.Keyword -> hit.match
+            null -> null
+        }
 
     /** Formats the standard user-facing alert message for a [KeywordMatch]. */
     fun formatBlockedMessage(match: KeywordMatch): String = "Blocked word ${match.keyword} was found : \" ${match.context} \""

@@ -3,17 +3,16 @@ package com.warden.app.feature.blocker.ui
 import android.content.Context
 import android.content.res.ColorStateList
 import android.view.View
-import android.widget.TextView
 import androidx.core.content.ContextCompat
-import androidx.core.widget.TextViewCompat
 import com.google.android.material.color.MaterialColors
 import com.warden.app.R
 import com.warden.app.data.models.Settings
 import com.warden.app.databinding.FragmentKeywordBlockerBinding
 
 /**
- * Coordinates the Sentinel 3-tab bottom bar (Shield / Rules / Vault), Rules segmented mode
- * toggle (Blocked vs. Safe Phrases), and live Shield hero status & quick-stat tiles.
+ * Coordinates the single unified Sentinel dashboard: Rules segmented mode toggle
+ * (`Blocked | Safe | Websites`), smooth jump-scrolls from quick-stat tiles, top status pill,
+ * Accessibility warning banner, and compact Focus Shield hero state.
  */
 internal class SentinelNavigationBinder(
     private val context: Context,
@@ -21,29 +20,23 @@ internal class SentinelNavigationBinder(
     private val onToggleShieldOrb: () -> Unit,
     private val onOpenGuide: () -> Unit,
 ) {
-    /** Active top-level Sentinel dashboard tab. */
-    enum class Tab { SHIELD, RULES, VAULT }
-
-    private var activeTab: Tab = Tab.SHIELD
-
-    /** Wires bottom-nav tabs, Rules segmented switcher, quick-stat jumps, and guide buttons. */
+    /** Wires guide triggers, Focus Shield orb, quick-stat jump scrolls, and Rules 3-way switcher. */
     fun bindListeners() {
-        binding.navShield.setOnClickListener { selectTab(Tab.SHIELD) }
-        binding.navRules.setOnClickListener { selectTab(Tab.RULES) }
-        binding.navVault.setOnClickListener { selectTab(Tab.VAULT) }
         binding.btnOpenGuide.setOnClickListener { onOpenGuide() }
         binding.tabVault.cardReplayGuide.setOnClickListener { onOpenGuide() }
         binding.tabShield.orbShieldButton.setOnClickListener { onToggleShieldOrb() }
 
         binding.tabShield.tileStatBlocked.setOnClickListener {
-            selectTab(Tab.RULES)
             binding.tabRules.toggleRuleMode.check(R.id.btn_mode_blocked)
+            scrollToView(binding.tabRules.toggleRuleMode)
         }
         binding.tabShield.tileStatWhitelist.setOnClickListener {
-            selectTab(Tab.RULES)
             binding.tabRules.toggleRuleMode.check(R.id.btn_mode_whitelist)
+            scrollToView(binding.tabRules.toggleRuleMode)
         }
-        binding.tabShield.tileStatGrace.setOnClickListener { selectTab(Tab.RULES) }
+        binding.tabShield.tileStatGrace.setOnClickListener {
+            scrollToView(binding.tabRules.cardGraceWindow)
+        }
 
         binding.tabRules.toggleRuleMode.addOnButtonCheckedListener { _, checkedId, isChecked ->
             if (!isChecked) return@addOnButtonCheckedListener
@@ -51,23 +44,14 @@ internal class SentinelNavigationBinder(
             binding.tabRules.panelWhitelistWords.visibility = if (checkedId == R.id.btn_mode_whitelist) View.VISIBLE else View.GONE
             binding.tabRules.panelWebsites.visibility = if (checkedId == R.id.btn_mode_websites) View.VISIBLE else View.GONE
         }
-        selectTab(Tab.SHIELD)
     }
 
-    /** Switches the visible tab and updates bottom-bar highlight styling. */
-    fun selectTab(tab: Tab) {
-        activeTab = tab
-        binding.tabShield.root.visibility = if (tab == Tab.SHIELD) View.VISIBLE else View.GONE
-        binding.tabRules.root.visibility = if (tab == Tab.RULES) View.VISIBLE else View.GONE
-        binding.tabVault.root.visibility = if (tab == Tab.VAULT) View.VISIBLE else View.GONE
-        binding.scrollContent.scrollTo(0, 0)
-
-        styleNavItem(binding.navShield, tab == Tab.SHIELD)
-        styleNavItem(binding.navRules, tab == Tab.RULES)
-        styleNavItem(binding.navVault, tab == Tab.VAULT)
+    /** Scrolls the unified dashboard smoothly back to the top. */
+    fun scrollToTop() {
+        binding.scrollContent.smoothScrollTo(0, 0)
     }
 
-    /** Updates header Accessibility status subtitle. */
+    /** Updates header Accessibility status subtitle and warning banner. */
     fun renderAccessibilityStatus(enabled: Boolean) {
         binding.tvHeaderStatus.setText(
             if (enabled) R.string.header_status_online else R.string.header_status_offline,
@@ -75,7 +59,7 @@ internal class SentinelNavigationBinder(
         binding.tabShield.cardAccessibilityWarning.visibility = if (enabled) View.GONE else View.VISIBLE
     }
 
-    /** Updates the Shield hero orb, top status pill, 3 stat tiles, and AI rejection counter. */
+    /** Updates the compact Focus Shield hero, top status pill, and 3 quick-stat tiles. */
     fun renderSummary(settings: Settings) {
         val config = settings.keywordBlockerConfig
         val graceLabel =
@@ -90,13 +74,6 @@ internal class SentinelNavigationBinder(
         binding.tabShield.tvStatBlockedNum.text = context.getString(R.string.stat_count_fmt, config.blockedKeywords.size)
         binding.tabShield.tvStatWhitelistNum.text = context.getString(R.string.stat_count_fmt, config.whitelistedKeywords.size)
         binding.tabShield.tvStatGraceNum.text = graceLabel
-        binding.tabShield.tvRejectionBadge.text =
-            context.resources.getQuantityString(R.plurals.rejection_count, settings.noCount, settings.noCount)
-
-        val hasAiReady = !settings.geminiApiKey.isNullOrEmpty() && settings.availableGeminiModels.isNotEmpty()
-        binding.tabShield.tvGatekeeperSummary.setText(
-            if (hasAiReady) R.string.ai_gatekeeper_card_subtitle else R.string.ai_gatekeeper_setup_hint,
-        )
     }
 
     private fun renderHeroState(
@@ -133,23 +110,13 @@ internal class SentinelNavigationBinder(
         binding.tvHeaderPill.setTextColor(pillFg)
     }
 
-    private fun styleNavItem(
-        tabView: TextView,
-        selected: Boolean,
-    ) {
-        if (selected) {
-            tabView.setBackgroundResource(R.drawable.bg_nav_pill_active)
-        } else {
-            tabView.background = null
+    private fun scrollToView(target: View) {
+        var y = 0
+        var current: View? = target
+        while (current != null && current !== binding.scrollContent) {
+            y += current.top
+            current = current.parent as? View
         }
-        val colorAttr =
-            if (selected) {
-                com.google.android.material.R.attr.colorPrimary
-            } else {
-                com.google.android.material.R.attr.colorOnSurfaceVariant
-            }
-        val tint = MaterialColors.getColor(binding.root, colorAttr)
-        TextViewCompat.setCompoundDrawableTintList(tabView, ColorStateList.valueOf(tint))
-        tabView.setTextColor(tint)
+        binding.scrollContent.smoothScrollTo(0, y)
     }
 }

@@ -4,19 +4,24 @@ import android.os.Handler
 import android.os.Looper
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
+import android.widget.TextView
 import androidx.test.core.app.ApplicationProvider
 import com.warden.app.core.platform.Clock
 import com.warden.app.data.models.KeywordBlocker
 import com.warden.app.data.models.Settings
+import com.warden.app.data.models.WebsiteBlockProfile
+import com.warden.app.data.models.WebsiteBlockerConfig
 import com.warden.app.feature.blocker.domain.BlockingDecisionEngine
 import com.warden.app.feature.blocker.service.BlockAlertPresenter
 import com.warden.app.feature.blocker.service.BlockerCoordinator
 import com.warden.app.feature.blocker.service.GracePeriodController
+import com.warden.app.feature.websites.ui.BlockedSiteActivity
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
@@ -191,5 +196,63 @@ class BlockAlertAndCoalescingTest {
             )
         singleFetchCoordinator.onAccessibilityEvent(makeEvent("com.android.settings"))
         assertEquals("Each event must perform at most 1 rootInActiveWindow Binder IPC", 1, rootFetchCount)
+    }
+
+    @Test
+    fun websiteHitRedirectsImmediatelyEvenWhenKeywordShieldPausedAndGraceNonZero() {
+        val redirectedDomains = mutableListOf<String>()
+        val engine = BlockingDecisionEngine(initialBuiltinDomains = setOf("pornhub.com"))
+        val webCoordinator =
+            BlockerCoordinator(
+                rootNodeProvider = { rootNodeProvider?.invoke() },
+                pressHome = { homePressCount++ },
+                onWebsiteBlocked = { redirectedDomains.add(it) },
+                showToast = { alerts.add(it) },
+                dismissToast = { dismissCount++ },
+                engine = engine,
+                graceController = GracePeriodController(Handler(Looper.getMainLooper())),
+                clock = clock,
+            )
+        val profile = WebsiteBlockProfile(id = "social", name = "Social", isEnabled = false, domains = listOf("tiktok.com"))
+        webCoordinator.onSettingsUpdated(
+            Settings(
+                keywordBlockerConfig = KeywordBlocker(isActive = false, blockedKeywords = listOf("anime")),
+                ignoreGracePeriodSeconds = 5,
+                websiteBlockerConfig = WebsiteBlockerConfig(isEnabled = false, profiles = listOf(profile)),
+            ),
+        )
+
+        rootNodeProvider = { makeNode("com.android.chrome", "https://www.pornhub.com/video") }
+        webCoordinator.onAccessibilityEvent(makeEvent("com.android.chrome"))
+        assertEquals(listOf("pornhub.com"), redirectedDomains)
+        assertEquals("Website redirect must not wait on keyword pressHome", 0, homePressCount)
+
+        // Burst within 800ms debounce window does not spam duplicate launches
+        clock.nowMs += 300L
+        webCoordinator.onAccessibilityEvent(makeEvent("com.android.chrome"))
+        assertEquals(listOf("pornhub.com"), redirectedDomains)
+
+        // Custom domain redirects immediately even though legacy config had isEnabled = false
+        clock.nowMs += 300L
+        rootNodeProvider = { makeNode("com.android.chrome", "https://m.tiktok.com/@user") }
+        webCoordinator.onAccessibilityEvent(makeEvent("com.android.chrome"))
+        assertEquals(listOf("pornhub.com", "tiktok.com"), redirectedDomains)
+    }
+
+    @Test
+    fun blockedSiteActivityRendersLocalBlockPageAndHandlesOnNewIntent() {
+        val app = ApplicationProvider.getApplicationContext<android.app.Application>()
+        val initialIntent = BlockedSiteActivity.createIntent(app, "pornhub.com")
+        val controller = Robolectric.buildActivity(BlockedSiteActivity::class.java, initialIntent).setup()
+        val activity = controller.get()
+
+        val addressView = activity.findViewById<TextView>(R.id.tv_local_address)
+        val domainPill = activity.findViewById<TextView>(R.id.tv_blocked_domain_pill)
+        assertEquals("warden://blocked", addressView.text.toString())
+        assertEquals("pornhub.com", domainPill.text.toString())
+
+        controller.newIntent(BlockedSiteActivity.createIntent(app, "tiktok.com"))
+        assertEquals("tiktok.com", domainPill.text.toString())
+        controller.destroy()
     }
 }

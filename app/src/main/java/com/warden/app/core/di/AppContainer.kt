@@ -8,10 +8,7 @@ import com.warden.app.core.platform.AndroidAccessibilityPermissionChecker
 import com.warden.app.core.platform.Clock
 import com.warden.app.core.platform.CrashLogger
 import com.warden.app.core.platform.DeviceAdminController
-import com.warden.app.core.platform.InstalledAppsProvider
 import com.warden.app.core.platform.SystemClockProvider
-import com.warden.app.feature.gatekeeper.data.HttpGeminiGatekeeperClient
-import com.warden.app.feature.gatekeeper.domain.GatekeeperClient
 import com.warden.app.feature.websites.data.PornDomainRepository
 import java.io.File
 
@@ -27,8 +24,7 @@ interface AppContainerProvider {
 /**
  * Lightweight manual dependency container owned by `Warden`.
  *
- * Avoids reflection/codegen DI frameworks and global mutable singletons while keeping
- * initialization strictly lazy so process startup stays minimal.
+ * Strictly offline with lazy initialization so process startup and background memory stay minimal.
  */
 class AppContainer(private val appContext: Context) {
     /** Shared wall-clock and monotonic uptime source. */
@@ -46,13 +42,6 @@ class AppContainer(private val appContext: Context) {
         )
     }
 
-    /** AI Gatekeeper transport client backed by platform `HttpURLConnection`. */
-    val gatekeeperClient: GatekeeperClient by lazy {
-        HttpGeminiGatekeeperClient(
-            onError = { crashLogger.logNonFatalError(it) },
-        )
-    }
-
     /** Checks and opens Accessibility Service system settings. */
     val accessibilityChecker: AccessibilityPermissionChecker by lazy {
         AndroidAccessibilityPermissionChecker(appContext)
@@ -61,11 +50,6 @@ class AppContainer(private val appContext: Context) {
     /** Manages Device Administrator activation/deactivation state. */
     val deviceAdminController: DeviceAdminController by lazy {
         DeviceAdminController(appContext)
-    }
-
-    /** Off-main-thread PackageManager provider with a bounded icon cache. */
-    val installedAppsProvider: InstalledAppsProvider by lazy {
-        InstalledAppsProvider(appContext)
     }
 
     /** Lazy repository loading the shipped MIT-licensed adult domain blocklist. */

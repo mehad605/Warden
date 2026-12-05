@@ -11,16 +11,15 @@ import com.warden.app.feature.blocker.domain.RuleListFormatter
 import com.warden.app.feature.blocker.domain.RuleListRow
 
 /**
- * Off-main-thread projection builder that formats the domains of a single [WebsiteBlockProfile]
- * (merging pre-sorted built-in domains when `profile.isBuiltin` is true) into an `A..Z`, `#`
- * letter-grouped list.
+ * Off-main-thread projection builder that formats the permanently-blocked domains of a
+ * [WebsiteBlockProfile] (merging pre-sorted built-in domains when `profile.isBuiltin` is true)
+ * into an `A..Z`, `#` letter-grouped list with no delete/disable actions.
  */
 internal object WebsiteListBuilder {
     const val PREFIX_USER = "user:"
     const val PREFIX_BUILTIN = "builtin:"
-    const val PREFIX_DISABLED = "disabled:"
 
-    /** Builds the sorted, letter-grouped rows for [profile] filtered by [lowerQuery]. */
+    /** Builds the sorted, letter-grouped permanent domain rows for [profile] filtered by [lowerQuery]. */
     fun buildForProfile(
         context: Context,
         profile: WebsiteBlockProfile,
@@ -31,8 +30,7 @@ internal object WebsiteListBuilder {
         val merged =
             if (profile.isBuiltin) {
                 val userSet = profile.domains.toHashSet()
-                val disabledSet = profile.disabledBuiltinDomains.toHashSet()
-                val builtinSpecs = buildBuiltinSpecs(context, builtins, userSet, disabledSet, lowerQuery)
+                val builtinSpecs = buildBuiltinSpecs(context, builtins, userSet, lowerQuery)
                 mergeSortedSpecs(customSpecs, builtinSpecs)
             } else {
                 customSpecs
@@ -76,45 +74,32 @@ internal object WebsiteListBuilder {
         profile: WebsiteBlockProfile,
         lowerQuery: String,
     ): List<RuleItemSpec> {
-        val list = ArrayList<RuleItemSpec>()
         val yoursLabel = context.getString(R.string.badge_yours)
-        val disabledLabel = context.getString(R.string.badge_disabled)
-        profile.domains.filter { lowerQuery.isEmpty() || it.contains(lowerQuery) }.forEach { domain ->
-            list.add(RuleItemSpec("$PREFIX_USER$domain", domain, yoursLabel, RuleBadgeKind.USER, actionKind = RuleActionKind.DELETE))
-        }
-        if (profile.isBuiltin) {
-            profile.disabledBuiltinDomains.filter { lowerQuery.isEmpty() || it.contains(lowerQuery) }.forEach { domain ->
-                list.add(
-                    RuleItemSpec(
-                        id = "$PREFIX_DISABLED$domain",
-                        label = domain,
-                        badgeText = disabledLabel,
-                        badgeKind = RuleBadgeKind.DISABLED,
-                        actionKind = RuleActionKind.ENABLE_BUILTIN,
-                    ),
+        return profile.domains
+            .filter { lowerQuery.isEmpty() || it.contains(lowerQuery) }
+            .map { domain ->
+                RuleItemSpec(
+                    id = "$PREFIX_USER$domain",
+                    label = domain,
+                    badgeText = yoursLabel,
+                    badgeKind = RuleBadgeKind.USER,
+                    actionKind = RuleActionKind.NONE,
                 )
             }
-        }
-        return list.sortedWith { a, b -> compareBucketAndLabel(a.label, b.label) }
+            .sortedWith { a, b -> compareBucketAndLabel(a.label, b.label) }
     }
 
     private fun buildBuiltinSpecs(
         context: Context,
         builtins: List<String>,
         userSet: Set<String>,
-        disabledSet: Set<String>,
         lowerQuery: String,
     ): List<RuleItemSpec> {
-        val excluded =
-            HashSet<String>(userSet.size + disabledSet.size).apply {
-                addAll(userSet)
-                addAll(disabledSet)
-            }
         val label = context.getString(R.string.badge_builtin)
         val letters = ArrayList<RuleItemSpec>(if (lowerQuery.isEmpty()) builtins.size else 256)
         val nonLetters = ArrayList<RuleItemSpec>()
         for (domain in builtins) {
-            val included = domain !in excluded && (lowerQuery.isEmpty() || domain.contains(lowerQuery))
+            val included = domain !in userSet && (lowerQuery.isEmpty() || domain.contains(lowerQuery))
             if (included) {
                 val spec =
                     RuleItemSpec(
@@ -122,7 +107,7 @@ internal object WebsiteListBuilder {
                         label = domain,
                         badgeText = label,
                         badgeKind = RuleBadgeKind.BUILTIN,
-                        actionKind = RuleActionKind.DISABLE_BUILTIN,
+                        actionKind = RuleActionKind.NONE,
                     )
                 if (RuleListFormatter.bucketLetter(domain) == "#") {
                     nonLetters.add(spec)
