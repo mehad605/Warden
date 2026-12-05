@@ -19,7 +19,7 @@ class BlockerCoordinator(
     private val pressHome: () -> Unit,
     private val showToast: (String) -> Unit,
     private val dismissToast: () -> Unit = {},
-    private val onWebsiteBlocked: (domain: String) -> Unit = { pressHome() },
+    private val onWebsiteBlocked: (domain: String, sourcePackage: String) -> Unit = { _, _ -> pressHome() },
     private val engine: BlockingDecisionEngine = BlockingDecisionEngine(),
     private val graceController: GracePeriodController = GracePeriodController(),
     private val clock: Clock = SystemClockProvider(),
@@ -124,7 +124,7 @@ class BlockerCoordinator(
             }
         }
         when (val resolved = hit) {
-            is BlockHit.Website -> handleWebsiteBlock(resolved.domain, nowMs)
+            is BlockHit.Website -> handleWebsiteBlock(resolved.domain, rootPackage, nowMs)
             is BlockHit.Keyword -> handleKeywordMatch(rootPackage, resolved.match, nowMs)
             null -> handleClearWindow(rootPackage)
         }
@@ -132,6 +132,7 @@ class BlockerCoordinator(
 
     private fun handleWebsiteBlock(
         domain: String,
+        sourcePackage: String,
         nowMs: Long,
     ) {
         val withinRedirectDebounce =
@@ -140,7 +141,7 @@ class BlockerCoordinator(
         lastBlockedSiteDomain = domain
         lastBlockedSiteAtMs = nowMs
         graceController.cancel()
-        onWebsiteBlocked(domain)
+        onWebsiteBlocked(domain, sourcePackage)
     }
 
     private fun handleClearWindow(rootPackage: String) {

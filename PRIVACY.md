@@ -6,7 +6,7 @@ Warden is a free, open-source Android app built to help people stick to strict c
 
 ## Privacy Policy
 
-- **No internet permission, no servers:** Warden does not request Android's `INTERNET` permission. It has no backend server, no accounts, no ads, no analytics, and no crash trackers.
+- **Completely offline, no external servers:** Warden has no backend server, no accounts, no ads, no analytics, and no crash trackers. It never connects to any external server. Android's `INTERNET` permission is requested solely so Warden can serve a local loopback (`127.0.0.1`) HTML page on your phone, allowing your browser to display the "You can't access this site" block screen directly inside the browser.
 - **How Accessibility permission is used:** Android's Accessibility Service lets Warden read visible text in your active app so it can check for your blocked words and blocked website domains. That text is checked strictly in your phone's temporary memory and discarded right away. Nothing you view or type is ever recorded, logged, saved to disk, or sent anywhere.
 - **Local storage only:** Your blocked words, safe phrases, custom website lists, password hash, and preferences stay in private storage on your own phone. They only leave your device if you manually export a JSON backup file.
 

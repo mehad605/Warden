@@ -2,7 +2,7 @@
 <resources>
     <string name="app_name">Warden</string>
     <string name="save">Save</string>
-    <string name="accessibility_permission_app_blocker">Enabling this allows Warden to:\n1. Detect and block keywords across apps\n2. Redirect blocked websites to a local block screen\n3. Protect against forced uninstallation\n\nWarden needs access to accessibility data to scan on-screen text for blocked keywords and websites. Everything runs completely offline with zero network permissions.</string>
+    <string name="accessibility_permission_app_blocker">Enabling this allows Warden to:\n1. Detect and block keywords across apps\n2. Redirect blocked websites to a local in-browser block page\n3. Protect against forced uninstallation\n\nWarden needs access to accessibility data to scan on-screen text for blocked keywords and websites. Everything runs completely offline on your phone and never connects to any external server.</string>
     <string name="admin_permission_desc">Warden Anti-Uninstall Protection</string>
     <string name="proceed">Proceed</string>
     <string name="cancel">Cancel</string>
@@ -138,7 +138,7 @@
     <string name="legal_card_subtitle">Offline privacy policy, risks, and liability disclaimer</string>
     <string name="view_action">Read</string>
     <string name="close_action">Close</string>
-    <string name="version_footer">Warden v3.1.0 · Offline Focus Shield</string>
+    <string name="version_footer">Warden v3.1.1 · Offline Focus Shield</string>
     <string name="alert_banner_badge_blocked">BLOCKED</string>
     <string name="alert_banner_default_title">Warden Shield</string>
     <string name="alert_banner_blocked_title_fmt">“%1$s”</string>
@@ -151,7 +151,7 @@
     <string name="guide_next">Next</string>
     <string name="guide_done">Got It</string>
     <string name="guide_step1_title">Turn On Focus Shield</string>
-    <string name="guide_step1_body">Use this switch to arm or pause keyword blocking. Everything runs on your phone with zero internet permissions. Blocked websites stay on permanently even when keyword blocking is paused.</string>
+    <string name="guide_step1_body">Use this switch to arm or pause keyword blocking. Everything runs locally on your phone with zero external servers. Blocked websites stay on permanently even when keyword blocking is paused.</string>
     <string name="guide_step1_cta">Enable Accessibility Permission</string>
     <string name="guide_step2_title">Blocked Words &amp; Match Modes</string>
     <string name="guide_step2_body">Add words or phrases you want blocked across your apps. Exact word blocks “magi” without blocking “magic”. Anywhere in text catches words even inside longer text. Pick specific words carefully so everyday pages like job or school forms are not interrupted.</string>
@@ -170,7 +170,7 @@
     <string name="legal_section_risks_title">1. Strict Blocking &amp; Real-World Risks</string>
     <string name="legal_section_risks_body">Warden is built to be strict and hard to bypass in the moment. Please understand these trade-offs before continuing:\n\n• Blocked words apply across all apps on your phone. If a blocked word shows up on a job application, university or government form, medical portal, bank page, or work email, Warden will close that screen unless you chose specific words carefully or added a Safe Phrase first.\n• Website blocks are permanent. Once a website is in the built-in adult list or any custom list you create, it cannot be disabled or removed inside the app.\n• Anti-Uninstall and Device Administrator locks make removing Warden intentionally difficult. If you forget your password, uninstalling may require booting into Android Safe Mode or using ADB from a computer.</string>
     <string name="legal_section_privacy_title">2. Privacy Policy (Completely Offline)</string>
-    <string name="legal_section_privacy_body">Warden runs completely offline and requests zero internet or network permissions. It has no backend server, no accounts, no ads, no analytics, and no tracking.\n\nAndroid Accessibility permission is used strictly in memory on your device to match visible screen text against your local word and website lists. Warden never records, logs, stores, or transmits your screen contents or personal data anywhere. Your settings stay stored locally on your device unless you manually export a backup file.</string>
+    <string name="legal_section_privacy_body">Warden runs completely offline on your phone and never connects to any external server. It has no backend, no accounts, no ads, no analytics, and no tracking. Android’s INTERNET permission is used solely to serve a local loopback (127.0.0.1) block page so your browser can show “You can’t access this site” directly inside the browser.\n\nAndroid Accessibility permission is used strictly in memory on your device to match visible screen text against your local word and website lists. Warden never records, logs, stores, or transmits your screen contents or personal data anywhere. Your settings stay stored locally on your device unless you manually export a backup file.</string>
     <string name="legal_section_liability_title">3. Terms of Use, No Warranty &amp; Zero Liability</string>
     <string name="legal_section_liability_body">Warden is free, open-source software provided strictly “AS IS” and “AS AVAILABLE”, without warranty of any kind, express or implied.\n\nYou install, configure, and use Warden completely at your own risk. To the fullest extent permitted by law, the author and contributors are never liable for any direct, indirect, incidental, special, consequential, or punitive damages of any kind, including device lockouts, inability to uninstall the app, interrupted forms or applications, missed deadlines, lost work or data, blocked access to essential apps or websites, or anything else that happens to your phone, accounts, or data.</string>
     <string name="legal_accept_checkbox">I have read and accept the Privacy Policy, Terms of Use, and Risks. I understand I use Warden entirely at my own risk and that the developer has zero liability.</string>

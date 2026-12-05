@@ -200,13 +200,13 @@ class BlockAlertAndCoalescingTest {
 
     @Test
     fun websiteHitRedirectsImmediatelyEvenWhenKeywordShieldPausedAndGraceNonZero() {
-        val redirectedDomains = mutableListOf<String>()
+        val redirectedHits = mutableListOf<Pair<String, String>>()
         val engine = BlockingDecisionEngine(initialBuiltinDomains = setOf("pornhub.com"))
         val webCoordinator =
             BlockerCoordinator(
                 rootNodeProvider = { rootNodeProvider?.invoke() },
                 pressHome = { homePressCount++ },
-                onWebsiteBlocked = { redirectedDomains.add(it) },
+                onWebsiteBlocked = { domain, pkg -> redirectedHits.add(domain to pkg) },
                 showToast = { alerts.add(it) },
                 dismissToast = { dismissCount++ },
                 engine = engine,
@@ -224,19 +224,22 @@ class BlockAlertAndCoalescingTest {
 
         rootNodeProvider = { makeNode("com.android.chrome", "https://www.pornhub.com/video") }
         webCoordinator.onAccessibilityEvent(makeEvent("com.android.chrome"))
-        assertEquals(listOf("pornhub.com"), redirectedDomains)
+        assertEquals(listOf("pornhub.com" to "com.android.chrome"), redirectedHits)
         assertEquals("Website redirect must not wait on keyword pressHome", 0, homePressCount)
 
         // Burst within 800ms debounce window does not spam duplicate launches
         clock.nowMs += 300L
         webCoordinator.onAccessibilityEvent(makeEvent("com.android.chrome"))
-        assertEquals(listOf("pornhub.com"), redirectedDomains)
+        assertEquals(listOf("pornhub.com" to "com.android.chrome"), redirectedHits)
 
         // Custom domain redirects immediately even though legacy config had isEnabled = false
         clock.nowMs += 300L
         rootNodeProvider = { makeNode("com.android.chrome", "https://m.tiktok.com/@user") }
         webCoordinator.onAccessibilityEvent(makeEvent("com.android.chrome"))
-        assertEquals(listOf("pornhub.com", "tiktok.com"), redirectedDomains)
+        assertEquals(
+            listOf("pornhub.com" to "com.android.chrome", "tiktok.com" to "com.android.chrome"),
+            redirectedHits,
+        )
     }
 
     @Test
