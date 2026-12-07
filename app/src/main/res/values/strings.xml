@@ -138,7 +138,8 @@
     <string name="legal_card_subtitle">Offline privacy policy, risks, and liability disclaimer</string>
     <string name="view_action">Read</string>
     <string name="close_action">Close</string>
-    <string name="version_footer">Warden v3.1.1 · Offline Focus Shield</string>
+    <string name="version_footer">Warden v3.1.2 · Offline Focus Shield</string>
+    <string name="cd_dismiss_alert_banner">Tap to dismiss alert</string>
     <string name="alert_banner_badge_blocked">BLOCKED</string>
     <string name="alert_banner_default_title">Warden Shield</string>
     <string name="alert_banner_blocked_title_fmt">“%1$s”</string>

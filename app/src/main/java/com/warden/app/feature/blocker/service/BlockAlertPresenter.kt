@@ -78,6 +78,7 @@ class BlockAlertPresenter(
         val existing = overlayBinding
         if (existing != null && existing.root.isAttachedToWindow) {
             bindCopy(existing, copy)
+            existing.root.setOnClickListener { dismiss() }
             existing.root.animate().cancel()
             existing.root.alpha = 1f
             existing.root.translationY = 0f
@@ -88,6 +89,7 @@ class BlockAlertPresenter(
         val themedContext = ContextThemeWrapper(context, R.style.Theme_BlockWords)
         val banner = ViewBlockAlertBannerBinding.inflate(LayoutInflater.from(themedContext))
         bindCopy(banner, copy)
+        banner.root.setOnClickListener { dismiss() }
         val slidePx = SLIDE_OFFSET_DP * context.resources.displayMetrics.density
         banner.root.alpha = 0f
         banner.root.translationY = slidePx
@@ -126,7 +128,7 @@ class BlockAlertPresenter(
             WindowManager.LayoutParams.WRAP_CONTENT,
             WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
-                WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or
+                WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or
                 WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
             PixelFormat.TRANSLUCENT,
         ).apply {
@@ -152,6 +154,7 @@ class BlockAlertPresenter(
 
     private fun animateOutAndDetach() {
         val banner = overlayBinding ?: return
+        banner.root.setOnClickListener(null)
         if (!banner.root.isAttachedToWindow) {
             overlayBinding = null
             return

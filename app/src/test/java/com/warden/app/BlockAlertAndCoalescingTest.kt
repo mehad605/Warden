@@ -1,7 +1,9 @@
 package com.warden.app
 
+import android.content.Context
 import android.os.Handler
 import android.os.Looper
+import android.view.WindowManager
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
 import android.widget.TextView
@@ -17,6 +19,7 @@ import com.warden.app.feature.blocker.service.BlockerCoordinator
 import com.warden.app.feature.blocker.service.GracePeriodController
 import com.warden.app.feature.websites.ui.BlockedSiteActivity
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -25,6 +28,7 @@ import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import org.robolectric.shadows.ShadowWindowManagerImpl
 import java.time.Duration
 
 /**
@@ -257,5 +261,26 @@ class BlockAlertAndCoalescingTest {
         controller.newIntent(BlockedSiteActivity.createIntent(app, "tiktok.com"))
         assertEquals("tiktok.com", domainPill.text.toString())
         controller.destroy()
+    }
+
+    @Test
+    fun tappingBottomAlertBannerDismissesItWithoutBlockingOutsideTouches() {
+        val app = ApplicationProvider.getApplicationContext<android.app.Application>()
+        val presenter = BlockAlertPresenter(app, displayDurationMs = 10_000L)
+        presenter.show("""Blocked word anime was found : " anime heaven """")
+        shadowOf(Looper.getMainLooper()).idle()
+
+        val wm = app.getSystemService(Context.WINDOW_SERVICE) as WindowManager
+        val shadowWm = shadowOf(wm) as ShadowWindowManagerImpl
+        val bannerView = requireNotNull(shadowWm.views.singleOrNull()) { "Overlay banner must be attached" }
+        val params = requireNotNull(bannerView.layoutParams as? WindowManager.LayoutParams)
+        assertEquals(0, params.flags and WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE)
+        assertTrue((params.flags and WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE) != 0)
+        assertTrue((params.flags and WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL) != 0)
+
+        assertTrue("Tapping banner must be handled", bannerView.performClick())
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(300))
+        assertFalse("Banner must detach after tap dismissal", shadowWm.views.contains(bannerView))
+        presenter.shutdown()
     }
 }
