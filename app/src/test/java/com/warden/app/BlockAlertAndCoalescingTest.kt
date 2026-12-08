@@ -283,4 +283,75 @@ class BlockAlertAndCoalescingTest {
         assertFalse("Banner must detach after tap dismissal", shadowWm.views.contains(bannerView))
         presenter.shutdown()
     }
+
+    @Test
+    fun rapidShowAndDismissNeverOrphansZombieOverlayAndScreenOffDetachesImmediately() {
+        val app = ApplicationProvider.getApplicationContext<android.app.Application>()
+        val presenter = BlockAlertPresenter(app, displayDurationMs = 2_000L)
+        val wm = app.getSystemService(Context.WINDOW_SERVICE) as WindowManager
+        val shadowWm = shadowOf(wm) as ShadowWindowManagerImpl
+
+        // Two rapid shows back-to-back must reuse the same overlay view (never orphan a duplicate)
+        presenter.show("""Blocked word anime was found : " anime 1 """")
+        presenter.show("""Blocked word anime was found : " anime 2 """")
+        shadowOf(Looper.getMainLooper()).idle()
+        assertEquals("Rapid shows must never create duplicate WindowManager overlays", 1, shadowWm.views.size)
+
+        // Screen off -> dismissImmediately() detaches synchronously without waiting for animations
+        presenter.dismissImmediately()
+        shadowOf(Looper.getMainLooper()).idle()
+        assertTrue("Screen-off dismissImmediately must leave zero views in WindowManager", shadowWm.views.isEmpty())
+
+        // Auto-dismiss + hard-detach fallback removes the overlay reliably even if animation is cancelled
+        presenter.show("""Blocked word anime was found : " anime 3 """")
+        shadowOf(Looper.getMainLooper()).idle()
+        val view = requireNotNull(shadowWm.views.singleOrNull())
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(2_050))
+        view.animate().cancel()
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(350))
+        assertTrue("Hard-detach fallback must remove banner even if exit animation is cancelled", shadowWm.views.isEmpty())
+        presenter.shutdown()
+    }
+
+    @Test
+    fun screenOffCancelsPendingGraceTimerSoStaleBlockNeverFiresAfterWake() {
+        configure(blocked = listOf("anime"), graceSeconds = 2)
+        rootNodeProvider = { makeNode("com.android.chrome", "anime") }
+        coordinator.onAccessibilityEvent(makeEvent("com.android.chrome"))
+        assertEquals(1, alerts.size)
+
+        coordinator.onScreenOff()
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(3))
+        assertEquals("Pending grace timer must not kick user Home after screen-off", 0, homePressCount)
+    }
+
+    @Test
+    fun queuedShowBeforeScreenOffIsDiscardedAndNonInteractiveDisplayBlocksAttach() {
+        val app = ApplicationProvider.getApplicationContext<android.app.Application>()
+        var interactive = true
+        val presenter = BlockAlertPresenter(app, displayDurationMs = 2_000L, isDisplayInteractive = { interactive })
+        val wm = app.getSystemService(Context.WINDOW_SERVICE) as WindowManager
+        val shadowWm = shadowOf(wm) as ShadowWindowManagerImpl
+
+        // Enqueue show(), then immediately fire screen-off before main looper drains
+        presenter.show("""Blocked word anime was found : " anime stale """")
+        presenter.dismissImmediately()
+        shadowOf(Looper.getMainLooper()).idle()
+        assertTrue("Stale queued show() must be discarded after dismissImmediately()", shadowWm.views.isEmpty())
+
+        // While display is off, show() must never attach an overlay
+        interactive = false
+        presenter.show("""Blocked word anime was found : " anime off """")
+        shadowOf(Looper.getMainLooper()).idle()
+        assertTrue("Non-interactive display must never attach overlay", shadowWm.views.isEmpty())
+
+        // Synchronous detach on main thread happens immediately without waiting for Looper drain
+        interactive = true
+        presenter.show("""Blocked word anime was found : " anime live """")
+        shadowOf(Looper.getMainLooper()).idle()
+        assertEquals(1, shadowWm.views.size)
+        presenter.dismissImmediately()
+        assertTrue("dismissImmediately() on main thread must detach synchronously", shadowWm.views.isEmpty())
+        presenter.shutdown()
+    }
 }

@@ -24,9 +24,14 @@ class BlockerCoordinator(
     private val graceController: GracePeriodController = GracePeriodController(),
     private val clock: Clock = SystemClockProvider(),
 ) {
-    private var lastInstantBlockedPackage: String? = null
-    private var lastInstantBlockedKeyword: String? = null
-    private var lastInstantBlockedAtMs: Long = 0L
+    private data class InstantCooldown(
+        val packageName: String,
+        val keyword: String,
+        val atMs: Long,
+    )
+
+    @Volatile
+    private var instantCooldown: InstantCooldown? = null
     private var lastBlockedSiteDomain: String? = null
     private var lastBlockedSiteAtMs: Long = 0L
 
@@ -60,6 +65,11 @@ class BlockerCoordinator(
         } finally {
             AccessibilityNodeScanner.recycleNodeCompat(rootNode)
         }
+    }
+
+    /** Cancels pending grace timers when the device display turns off. */
+    fun onScreenOff() {
+        cancelPendingChecks()
     }
 
     /** Cancels pending timers when the hosting service is destroyed. */
@@ -112,7 +122,7 @@ class BlockerCoordinator(
         scanKeywords: Boolean,
         nowMs: Long,
     ) {
-        if (rootPackage != lastInstantBlockedPackage) clearInstantBlockCooldown()
+        if (rootPackage != instantCooldown?.packageName) clearInstantBlockCooldown()
         var hit: BlockHit? = null
         AccessibilityNodeScanner.findFirstMatch(rootNode) { text ->
             val found = engine.findBlockHit(text, scanWebsites = scanWebsites, scanKeywords = scanKeywords)
@@ -145,7 +155,7 @@ class BlockerCoordinator(
     }
 
     private fun handleClearWindow(rootPackage: String) {
-        if (rootPackage == lastInstantBlockedPackage) clearInstantBlockCooldown()
+        if (rootPackage == instantCooldown?.packageName) clearInstantBlockCooldown()
         lastBlockedSiteDomain = null
         lastBlockedSiteAtMs = 0L
         if (graceController.cancelForPackage(rootPackage)) dismissToast()
@@ -158,15 +168,15 @@ class BlockerCoordinator(
     ) {
         val graceSeconds = engine.gracePeriodSeconds
         if (graceSeconds <= 0) {
+            val prev = instantCooldown
             val withinTransitionCooldown =
-                lastInstantBlockedPackage == packageName &&
-                    lastInstantBlockedKeyword == match.keyword &&
-                    (nowMs - lastInstantBlockedAtMs) < INSTANT_BLOCK_COOLDOWN_MS
+                prev != null &&
+                    prev.packageName == packageName &&
+                    prev.keyword == match.keyword &&
+                    (nowMs - prev.atMs) < INSTANT_BLOCK_COOLDOWN_MS
             if (withinTransitionCooldown) return
 
-            lastInstantBlockedPackage = packageName
-            lastInstantBlockedKeyword = match.keyword
-            lastInstantBlockedAtMs = nowMs
+            instantCooldown = InstantCooldown(packageName = packageName, keyword = match.keyword, atMs = nowMs)
             graceController.cancel()
             showToast(engine.formatBlockedMessage(match))
             pressHome()
@@ -203,9 +213,7 @@ class BlockerCoordinator(
     }
 
     private fun clearInstantBlockCooldown() {
-        lastInstantBlockedPackage = null
-        lastInstantBlockedKeyword = null
-        lastInstantBlockedAtMs = 0L
+        instantCooldown = null
     }
 
     companion object {
