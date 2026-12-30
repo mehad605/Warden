@@ -121,8 +121,7 @@ class BackupDialogController(
             .setPositiveButton(R.string.export_action) { dialog, _ ->
                 onConfirmExport(switchPassword.isChecked)
                 dialog.dismiss()
-            }
-            .setNegativeButton(R.string.cancel) { dialog, _ -> dialog.dismiss() }
+            }.setNegativeButton(R.string.cancel) { dialog, _ -> dialog.dismiss() }
             .show()
     }
 

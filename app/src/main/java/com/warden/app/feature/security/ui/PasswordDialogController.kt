@@ -41,8 +41,7 @@ class PasswordDialogController(
                 } else {
                     Toast.makeText(context, R.string.incorrect_password, Toast.LENGTH_SHORT).show()
                 }
-            }
-            .setNegativeButton(R.string.cancel) { dialog, _ -> dialog.dismiss() }
+            }.setNegativeButton(R.string.cancel) { dialog, _ -> dialog.dismiss() }
             .show()
     }
 

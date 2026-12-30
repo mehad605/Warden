@@ -69,8 +69,7 @@ class AntiUninstallUiController(
                 .setPositiveButton(R.string.disable) { dialog, _ ->
                     deactivateAdmin()
                     dialog.dismiss()
-                }
-                .setNegativeButton(R.string.cancel) { dialog, _ -> dialog.dismiss() }
+                }.setNegativeButton(R.string.cancel) { dialog, _ -> dialog.dismiss() }
                 .show()
         }
     }
@@ -82,11 +81,12 @@ class AntiUninstallUiController(
             onSyncSwitchVisual(false)
             Toast.makeText(context, R.string.anti_uninstall_disabled, Toast.LENGTH_SHORT).show()
         } catch (e: SecurityException) {
-            Toast.makeText(
-                context,
-                context.getString(R.string.anti_uninstall_disable_error, e.message.orEmpty()),
-                Toast.LENGTH_SHORT,
-            ).show()
+            Toast
+                .makeText(
+                    context,
+                    context.getString(R.string.anti_uninstall_disable_error, e.message.orEmpty()),
+                    Toast.LENGTH_SHORT,
+                ).show()
         }
     }
 }

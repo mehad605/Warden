@@ -15,7 +15,9 @@ sealed class BlockHit {
     ) : BlockHit()
 
     /** A blocked word or phrase [match] subject to the configured grace window. */
-    data class Keyword(val match: KeywordMatch) : BlockHit()
+    data class Keyword(
+        val match: KeywordMatch,
+    ) : BlockHit()
 }
 
 /**
@@ -118,7 +120,10 @@ class BlockingDecisionEngine(
 
     /** Returns `true` if permanent website domain blocking should scan [packageName]. */
     fun shouldScanWebsites(packageName: String): Boolean =
-        packageName.isNotEmpty() && packageName != WARDEN_PACKAGE && state.websiteMatcher.hasActiveRules
+        when {
+            packageName.isEmpty() || packageName == WARDEN_PACKAGE -> false
+            else -> state.websiteMatcher.hasActiveRules
+        }
 
     /** Returns `true` if keyword/phrase blocking is armed and should scan [packageName]. */
     fun shouldScanKeywords(packageName: String): Boolean {
@@ -132,6 +137,14 @@ class BlockingDecisionEngine(
 
     /** Returns `true` if either permanent website blocking or keyword blocking should scan [packageName]. */
     fun shouldScanPackage(packageName: String): Boolean = shouldScanWebsites(packageName) || shouldScanKeywords(packageName)
+
+    /** Returns `true` if at least one keyword or permanent website rule currently requires content scanning. */
+    val hasContentScanRules: Boolean
+        get() {
+            val current = state
+            return current.websiteMatcher.hasActiveRules ||
+                (current.settings.keywordBlockerConfig.isActive && current.matcher.hasBlockedKeywords)
+        }
 
     /** Evaluates permanent website blocking first, then keyword/phrase blocking against [text]. */
     fun findBlockHit(

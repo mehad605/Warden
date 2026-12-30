@@ -26,7 +26,9 @@ interface AppContainerProvider {
  *
  * Strictly offline with lazy initialization so process startup and background memory stay minimal.
  */
-class AppContainer(private val appContext: Context) {
+class AppContainer(
+    private val appContext: Context,
+) {
     /** Shared wall-clock and monotonic uptime source. */
     val clock: Clock by lazy { SystemClockProvider() }
 

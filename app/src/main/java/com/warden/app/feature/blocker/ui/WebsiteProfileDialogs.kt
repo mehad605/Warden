@@ -67,10 +67,13 @@ internal object WebsiteProfileDialogs {
             .setTitle(titleRes)
             .setView(container)
             .setPositiveButton(positiveRes) { _, _ ->
-                val name = input.text?.toString()?.trim().orEmpty()
+                val name =
+                    input.text
+                        ?.toString()
+                        ?.trim()
+                        .orEmpty()
                 if (name.isNotEmpty()) onConfirm(name)
-            }
-            .setNegativeButton(R.string.cancel, null)
+            }.setNegativeButton(R.string.cancel, null)
             .show()
     }
 }

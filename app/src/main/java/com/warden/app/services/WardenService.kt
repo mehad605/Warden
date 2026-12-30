@@ -1,6 +1,7 @@
 package com.warden.app.services
 
 import android.accessibilityservice.AccessibilityService
+import android.app.KeyguardManager
 import android.content.ActivityNotFoundException
 import android.content.BroadcastReceiver
 import android.content.Context
@@ -15,6 +16,7 @@ import androidx.core.content.ContextCompat
 import com.warden.app.core.di.AppContainerProvider
 import com.warden.app.core.platform.CrashLogger
 import com.warden.app.feature.blocker.service.AccessibilityNodeScanner
+import com.warden.app.feature.blocker.service.AccessibilitySubscriptionPolicy
 import com.warden.app.feature.blocker.service.BlockAlertPresenter
 import com.warden.app.feature.blocker.service.BlockerCoordinator
 import com.warden.app.feature.websites.service.BrowserRedirectHelper
@@ -56,6 +58,9 @@ class WardenService : AccessibilityService() {
     private var isScreenInteractive = true
 
     @Volatile
+    private var isDeviceLocked = false
+
+    @Volatile
     private var isServiceDestroyed = false
 
     private val screenStateReceiver =
@@ -67,13 +72,21 @@ class WardenService : AccessibilityService() {
                 when (intent?.action) {
                     Intent.ACTION_SCREEN_OFF -> {
                         isScreenInteractive = false
+                        syncEventSubscription()
                         coordinator?.onScreenOff()
                         alertPresenter?.dismissImmediately()
                     }
-                    Intent.ACTION_SCREEN_ON,
-                    Intent.ACTION_USER_PRESENT,
-                    -> {
+                    Intent.ACTION_SCREEN_ON -> {
                         isScreenInteractive = queryPowerInteractive()
+                        isDeviceLocked = queryDeviceLocked()
+                        syncEventSubscription()
+                        coordinator?.onScreenOff()
+                        alertPresenter?.dismissImmediately()
+                    }
+                    Intent.ACTION_USER_PRESENT -> {
+                        isScreenInteractive = queryPowerInteractive()
+                        isDeviceLocked = false
+                        syncEventSubscription()
                         coordinator?.onScreenOff()
                         alertPresenter?.dismissImmediately()
                     }
@@ -85,6 +98,7 @@ class WardenService : AccessibilityService() {
         super.onServiceConnected()
         teardownActiveComponents(permanent = false)
         isScreenInteractive = queryPowerInteractive()
+        isDeviceLocked = queryDeviceLocked()
         val container = (application as AppContainerProvider).container
         val presenter = BlockAlertPresenter(this, isDisplayInteractive = ::isInteractiveNow)
         alertPresenter = presenter
@@ -98,17 +112,16 @@ class WardenService : AccessibilityService() {
             )
         coordinator = activeCoordinator
         registerScreenStateReceiver()
-
-        serviceScope.launch(Dispatchers.IO) {
-            localBlockPageServer.ensureStartedAndGetUrl()
-        }
+        syncEventSubscription()
+        serviceScope.launch(Dispatchers.IO) { localBlockPageServer.ensureStartedAndGetUrl() }
         serviceScope.launch {
-            val builtinSet = container.pornDomainRepository.loadBuiltinDomainSet()
-            activeCoordinator.onBuiltinDomainsLoaded(builtinSet)
+            activeCoordinator.onBuiltinDomainsLoaded(container.pornDomainRepository.loadBuiltinDomainSet())
+            syncEventSubscription()
         }
         serviceScope.launch {
             container.settingsRepository.settings.collectLatest { settings ->
                 activeCoordinator.onSettingsUpdated(settings)
+                syncEventSubscription()
             }
         }
         startEventWorker(activeCoordinator, container.crashLogger)
@@ -116,16 +129,21 @@ class WardenService : AccessibilityService() {
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
         event ?: return
-        if (isServiceDestroyed || !isInteractiveNow()) return
         val eventType = event.eventType
         val eventPkg = event.packageName?.toString()
-        if ((eventType and TARGET_EVENTS_MASK) == 0 || eventPkg == packageName) return
-        if (isThrottledContentEvent(eventType, eventPkg)) return
-
+        if (shouldDropEvent(eventType, eventPkg)) return
         val copy = AccessibilityNodeScanner.copyEventCompat(event)
-        if (eventChannel.trySend(copy).isFailure) {
-            AccessibilityNodeScanner.recycleEventCompat(copy)
-        }
+        if (eventChannel.trySend(copy).isFailure) AccessibilityNodeScanner.recycleEventCompat(copy)
+    }
+
+    private fun shouldDropEvent(
+        eventType: Int,
+        eventPkg: String?,
+    ): Boolean {
+        if (isServiceDestroyed || !isInteractiveNow() || isDeviceLocked) return true
+        if ((eventType and TARGET_EVENTS_MASK) == 0 || eventPkg == packageName) return true
+        if (coordinator?.shouldAcceptEvent(eventType, eventPkg.orEmpty()) == false) return true
+        return isThrottledContentEvent(eventType, eventPkg)
     }
 
     private fun isThrottledContentEvent(
@@ -134,27 +152,21 @@ class WardenService : AccessibilityService() {
     ): Boolean {
         if (eventType != AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED) return false
         val nowUptime = SystemClock.uptimeMillis()
-        val withinThrottle =
-            eventPkg == lastContentEventPackage &&
-                (nowUptime - lastContentEventUptimeMs) < CONTENT_BURST_THROTTLE_MS
+        val throttleMs = AccessibilitySubscriptionPolicy.CONTENT_BURST_THROTTLE_MS
+        val withinThrottle = eventPkg == lastContentEventPackage && (nowUptime - lastContentEventUptimeMs) < throttleMs
         if (withinThrottle) return true
         lastContentEventPackage = eventPkg
         lastContentEventUptimeMs = nowUptime
         return false
     }
 
-    override fun onInterrupt() {
-        alertPresenter?.dismissImmediately()
-    }
-
-    override fun onUnbind(intent: Intent?): Boolean {
-        teardownActiveComponents(permanent = true)
-        return super.onUnbind(intent)
-    }
-
-    override fun onDestroy() {
-        teardownActiveComponents(permanent = true)
-        super.onDestroy()
+    private fun syncEventSubscription() {
+        if (isServiceDestroyed) return
+        val hasContentRules = coordinator?.hasContentScanRules() ?: true
+        val info = serviceInfo ?: return
+        if (AccessibilitySubscriptionPolicy.apply(info, isScreenInteractive, isDeviceLocked, hasContentRules)) {
+            serviceInfo = info
+        }
     }
 
     private fun teardownActiveComponents(permanent: Boolean) {
@@ -173,18 +185,16 @@ class WardenService : AccessibilityService() {
         alertPresenter = null
     }
 
-    private fun isInteractiveNow(): Boolean = isScreenInteractive && queryPowerInteractive()
+    private fun isInteractiveNow(): Boolean = isScreenInteractive
 
-    private fun queryPowerInteractive(): Boolean {
-        val powerManager = getSystemService(Context.POWER_SERVICE) as? PowerManager ?: return true
-        return powerManager.isInteractive
-    }
+    private fun queryPowerInteractive(): Boolean = (getSystemService(Context.POWER_SERVICE) as? PowerManager)?.isInteractive ?: true
+
+    private fun queryDeviceLocked(): Boolean = (getSystemService(Context.KEYGUARD_SERVICE) as? KeyguardManager)?.isKeyguardLocked ?: false
 
     private fun registerScreenStateReceiver() {
         if (screenReceiverRegistered) return
         val filter =
-            IntentFilter().apply {
-                addAction(Intent.ACTION_SCREEN_OFF)
+            IntentFilter(Intent.ACTION_SCREEN_OFF).apply {
                 addAction(Intent.ACTION_SCREEN_ON)
                 addAction(Intent.ACTION_USER_PRESENT)
             }
@@ -197,11 +207,7 @@ class WardenService : AccessibilityService() {
     private fun unregisterScreenStateReceiver() {
         if (!screenReceiverRegistered) return
         screenReceiverRegistered = false
-        try {
-            unregisterReceiver(screenStateReceiver)
-        } catch (_: IllegalArgumentException) {
-            // Receiver already unregistered.
-        }
+        runCatching { unregisterReceiver(screenStateReceiver) }
     }
 
     private fun redirectToBlockedSitePage(
@@ -254,9 +260,7 @@ class WardenService : AccessibilityService() {
         serviceScope.launch {
             for (event in eventChannel) {
                 try {
-                    if (!isServiceDestroyed && isInteractiveNow()) {
-                        activeCoordinator.onAccessibilityEvent(event)
-                    }
+                    if (!isServiceDestroyed && isInteractiveNow()) activeCoordinator.onAccessibilityEvent(event)
                 } catch (c: CancellationException) {
                     throw c
                 } catch (e: IllegalStateException) {
@@ -270,8 +274,19 @@ class WardenService : AccessibilityService() {
         }
     }
 
+    override fun onInterrupt() = alertPresenter?.dismissImmediately() ?: Unit
+
+    override fun onUnbind(intent: Intent?): Boolean {
+        teardownActiveComponents(permanent = true)
+        return super.onUnbind(intent)
+    }
+
+    override fun onDestroy() {
+        teardownActiveComponents(permanent = true)
+        super.onDestroy()
+    }
+
     companion object {
-        private const val CONTENT_BURST_THROTTLE_MS = 200L
         private const val REDIRECT_LAUNCH_DELAY_MS = 80L
         private const val TARGET_EVENTS_MASK =
             AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED or AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED

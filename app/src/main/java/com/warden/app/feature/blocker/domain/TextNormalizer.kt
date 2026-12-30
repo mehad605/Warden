@@ -14,7 +14,9 @@ data class IndexedNormalizedText(
     val originalIndex: IntArray,
 )
 
-private class IndexedTextBuilder(initialCapacity: Int) {
+private class IndexedTextBuilder(
+    initialCapacity: Int,
+) {
     private val builder = StringBuilder(initialCapacity)
     private var map = IntArray(initialCapacity)
     private var length = 0

@@ -6,6 +6,11 @@ A plain breakdown of what happens on your phone when Warden is running.
 
 Warden runs as an Android Accessibility Service (`WardenService`) completely offline on your phone. Whenever the active app window changes or updates, Warden inspects the visible text on screen in memory and discards it right away.
 
+To keep battery life and UI responsiveness high, `WardenService` dynamically adjusts its event subscription:
+- **Screen off or locked:** pauses all accessibility event delivery (`eventTypes = 0`) so zero Binder IPC or CPU wakeups happen while you aren't using the phone.
+- **No content-scanning rules active:** listens only to window transitions (`TYPE_WINDOW_STATE_CHANGED`).
+- **Unlocked with active rules:** listens to window state and content changes with a `250 ms` coalescing timeout, a `350 ms` per-package content burst throttle, cached screen/lock state (zero per-event `PowerManager` IPC), and early pre-filtering before copying events or waking the background worker.
+
 ## Permanent Website Blocking
 
 Website checks run first and stay active even if keyword blocking is paused:

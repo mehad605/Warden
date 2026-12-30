@@ -10,7 +10,9 @@ import com.warden.app.receivers.WardenDeviceAdminReceiver
  * Encapsulates Android [DevicePolicyManager] queries and activation/deactivation intents
  * for [WardenDeviceAdminReceiver].
  */
-class DeviceAdminController(private val appContext: Context) {
+class DeviceAdminController(
+    private val appContext: Context,
+) {
     private val policyManager: DevicePolicyManager by lazy {
         appContext.getSystemService(Context.DEVICE_POLICY_SERVICE) as DevicePolicyManager
     }

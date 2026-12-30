@@ -32,14 +32,15 @@ object SettingsJsonCodec {
 
     /** Serializes [settings] to a UTF-8 JSON string. */
     fun encode(settings: Settings): String =
-        JSONObject().apply {
-            put(KEY_BLOCKER_CONFIG, encodeBlockerConfig(settings.keywordBlockerConfig))
-            put(KEY_WEBSITE_CONFIG, WebsiteConfigJsonCodec.encode(settings.websiteBlockerConfig))
-            if (settings.passwordHash != null) put(KEY_PASSWORD_HASH, settings.passwordHash)
-            put(KEY_GRACE_SECONDS, settings.ignoreGracePeriodSeconds)
-            put(KEY_ANTI_UNINSTALL, settings.antiUninstallEnabled)
-            put(KEY_ADMIN_REQUESTED_AT, settings.deviceAdminActivationRequestedAt)
-        }.toString()
+        JSONObject()
+            .apply {
+                put(KEY_BLOCKER_CONFIG, encodeBlockerConfig(settings.keywordBlockerConfig))
+                put(KEY_WEBSITE_CONFIG, WebsiteConfigJsonCodec.encode(settings.websiteBlockerConfig))
+                if (settings.passwordHash != null) put(KEY_PASSWORD_HASH, settings.passwordHash)
+                put(KEY_GRACE_SECONDS, settings.ignoreGracePeriodSeconds)
+                put(KEY_ANTI_UNINSTALL, settings.antiUninstallEnabled)
+                put(KEY_ADMIN_REQUESTED_AT, settings.deviceAdminActivationRequestedAt)
+            }.toString()
 
     private fun encodeBlockerConfig(config: KeywordBlocker): JSONObject {
         val entries = config.effectiveBlockedEntries()

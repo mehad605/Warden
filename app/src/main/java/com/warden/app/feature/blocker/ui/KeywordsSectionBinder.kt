@@ -186,7 +186,10 @@ class KeywordsSectionBinder(
 
     private fun submitBlockedKeyword() {
         val rules = binding.tabRules
-        val raw = rules.etKeyword.text?.toString().orEmpty()
+        val raw =
+            rules.etKeyword.text
+                ?.toString()
+                .orEmpty()
         when (val result = KeywordNormalizer.validateAndNormalize(raw)) {
             TermValidationResult.Empty -> rules.tilAddWord.error = context.getString(R.string.error_term_empty)
             is TermValidationResult.TooLong ->
@@ -228,7 +231,10 @@ class KeywordsSectionBinder(
 
     private fun submitWhitelistKeyword() {
         val rules = binding.tabRules
-        val raw = rules.etWhitelistKeyword.text?.toString().orEmpty()
+        val raw =
+            rules.etWhitelistKeyword.text
+                ?.toString()
+                .orEmpty()
         when (val result = KeywordNormalizer.validateAndNormalize(raw)) {
             TermValidationResult.Empty -> rules.tilAddWhitelistWord.error = context.getString(R.string.error_term_empty)
             is TermValidationResult.TooLong ->
@@ -245,51 +251,39 @@ class KeywordsSectionBinder(
     private fun toggleEntryModeInline(spec: RuleItemSpec) {
         val current = latestBlocked.firstOrNull { it.term == spec.id } ?: return
         val nextMode = if (current.mode == MatchMode.EXACT) MatchMode.CONTAINS else MatchMode.EXACT
-        if (current.mode == MatchMode.CONTAINS) {
-            runPasswordGated { dispatch(BlockerAction.SetBlockedKeywordMode(current.term, nextMode)) }
-        } else {
-            dispatch(BlockerAction.SetBlockedKeywordMode(current.term, nextMode))
-        }
+        val apply = { dispatch(BlockerAction.SetBlockedKeywordMode(current.term, nextMode)) }
+        if (current.mode == MatchMode.CONTAINS) runPasswordGated(apply) else apply()
     }
 
     private fun requestRemoveBlocked(term: String) {
         val removed = latestBlocked.firstOrNull { it.term == term } ?: return
         runPasswordGated {
             dispatch(BlockerAction.RemoveBlockedKeyword(term))
-            showUndoBar(context.getString(R.string.removed_entry_fmt, term)) {
-                dispatch(BlockerAction.RestoreBlockedEntry(removed))
-            }
+            showUndoBar(context.getString(R.string.removed_entry_fmt, term)) { dispatch(BlockerAction.RestoreBlockedEntry(removed)) }
         }
     }
 
     private fun requestRemoveWhitelist(phrase: String) {
         runPasswordGated {
             dispatch(BlockerAction.RemoveWhitelistedKeyword(phrase))
-            showUndoBar(context.getString(R.string.removed_entry_fmt, phrase)) {
-                dispatch(BlockerAction.AddWhitelistedKeyword(phrase))
-            }
+            showUndoBar(context.getString(R.string.removed_entry_fmt, phrase)) { dispatch(BlockerAction.AddWhitelistedKeyword(phrase)) }
         }
     }
 
     private fun runPasswordGated(onAuthorized: () -> Unit) {
-        if (hasPassword()) {
-            passwordDialogs.showVerifyDialog(
-                title = context.getString(R.string.password_prompt_title),
-                message = context.getString(R.string.password_required_to_delete),
-                onVerified = onAuthorized,
-            )
-        } else {
-            onAuthorized()
-        }
+        if (!hasPassword()) return onAuthorized()
+        passwordDialogs.showVerifyDialog(
+            title = context.getString(R.string.password_prompt_title),
+            message = context.getString(R.string.password_required_to_delete),
+            onVerified = onAuthorized,
+        )
     }
 
     private fun showUndoBar(
         message: String,
         onUndo: () -> Unit,
     ) {
-        Snackbar.make(binding.root, message, UNDO_DURATION_MS)
-            .setAction(R.string.undo_action) { onUndo() }
-            .show()
+        Snackbar.make(binding.root, message, UNDO_DURATION_MS).setAction(R.string.undo_action) { onUndo() }.show()
     }
 
     companion object {

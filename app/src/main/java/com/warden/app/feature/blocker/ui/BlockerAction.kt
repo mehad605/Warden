@@ -17,7 +17,9 @@ sealed class BlockerAction {
     ): Settings
 
     /** Enables or disables keyword/phrase scanning (websites remain permanently active). */
-    data class SetBlockerActive(val active: Boolean) : BlockerAction() {
+    data class SetBlockerActive(
+        val active: Boolean,
+    ) : BlockerAction() {
         override fun applyTo(
             current: Settings,
             nowMs: Long,
@@ -58,7 +60,9 @@ sealed class BlockerAction {
     }
 
     /** Restores a previously deleted [entry] (used for 5-second undo). */
-    data class RestoreBlockedEntry(val entry: BlockedEntry) : BlockerAction() {
+    data class RestoreBlockedEntry(
+        val entry: BlockedEntry,
+    ) : BlockerAction() {
         override fun applyTo(
             current: Settings,
             nowMs: Long,
@@ -103,7 +107,9 @@ sealed class BlockerAction {
     }
 
     /** Removes [keyword] from the blocked list. */
-    data class RemoveBlockedKeyword(val keyword: String) : BlockerAction() {
+    data class RemoveBlockedKeyword(
+        val keyword: String,
+    ) : BlockerAction() {
         override fun applyTo(
             current: Settings,
             nowMs: Long,
@@ -122,7 +128,9 @@ sealed class BlockerAction {
     }
 
     /** Adds [keyword] (normalized) to the safe phrases list. */
-    data class AddWhitelistedKeyword(val keyword: String) : BlockerAction() {
+    data class AddWhitelistedKeyword(
+        val keyword: String,
+    ) : BlockerAction() {
         override fun applyTo(
             current: Settings,
             nowMs: Long,
@@ -139,7 +147,9 @@ sealed class BlockerAction {
     }
 
     /** Removes [keyword] from the safe phrases list. */
-    data class RemoveWhitelistedKeyword(val keyword: String) : BlockerAction() {
+    data class RemoveWhitelistedKeyword(
+        val keyword: String,
+    ) : BlockerAction() {
         override fun applyTo(
             current: Settings,
             nowMs: Long,
@@ -151,7 +161,9 @@ sealed class BlockerAction {
     }
 
     /** Sets the grace period delay in seconds (`0..5`) for word/phrase matches. */
-    data class SetGracePeriodSeconds(val seconds: Int) : BlockerAction() {
+    data class SetGracePeriodSeconds(
+        val seconds: Int,
+    ) : BlockerAction() {
         override fun applyTo(
             current: Settings,
             nowMs: Long,
@@ -159,7 +171,9 @@ sealed class BlockerAction {
     }
 
     /** Updates the password hash from plaintext [newPassword], or clears it when `null`. */
-    data class SetPassword(val newPassword: String?) : BlockerAction() {
+    data class SetPassword(
+        val newPassword: String?,
+    ) : BlockerAction() {
         override fun applyTo(
             current: Settings,
             nowMs: Long,
@@ -167,7 +181,9 @@ sealed class BlockerAction {
     }
 
     /** Persists whether Anti-Uninstall Device Admin protection is active. */
-    data class SetAntiUninstallEnabled(val enabled: Boolean) : BlockerAction() {
+    data class SetAntiUninstallEnabled(
+        val enabled: Boolean,
+    ) : BlockerAction() {
         override fun applyTo(
             current: Settings,
             nowMs: Long,

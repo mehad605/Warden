@@ -5,4 +5,4 @@
     android:canRetrieveWindowContent="true"
     android:description="@string/accessibility_permission_app_blocker"
     android:label="Warden"
-    android:notificationTimeout="150" />
+    android:notificationTimeout="250" />

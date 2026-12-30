@@ -31,7 +31,7 @@ internal object LetterJumpBarBinder {
         }
         scrollWrapper.visibility = View.VISIBLE
         val bg = MaterialColors.getColor(container, com.google.android.material.R.attr.colorSurfaceContainerHigh)
-        val fg = MaterialColors.getColor(container, com.google.android.material.R.attr.colorPrimary)
+        val fg = MaterialColors.getColor(container, androidx.appcompat.R.attr.colorPrimary)
         letterPositions.forEach { (letter, position) ->
             container.addView(createChip(context, letter, position, bg, fg, recyclerView))
         }
@@ -64,10 +64,11 @@ internal object LetterJumpBarBinder {
                 lm?.scrollToPositionWithOffset(position, 0) ?: recyclerView.scrollToPosition(position)
             }
             layoutParams =
-                LinearLayout.LayoutParams(
-                    LinearLayout.LayoutParams.WRAP_CONTENT,
-                    LinearLayout.LayoutParams.WRAP_CONTENT,
-                ).apply { marginEnd = (4 * density).toInt() }
+                LinearLayout
+                    .LayoutParams(
+                        LinearLayout.LayoutParams.WRAP_CONTENT,
+                        LinearLayout.LayoutParams.WRAP_CONTENT,
+                    ).apply { marginEnd = (4 * density).toInt() }
         }
     }
 }
