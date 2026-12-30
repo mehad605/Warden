@@ -28,7 +28,9 @@ import java.time.Duration
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [30])
 class KeywordBlockerEngineCharacterizationTest {
-    private class FakeClock(var nowMs: Long = 1_000_000L) : Clock {
+    private class FakeClock(
+        var nowMs: Long = 1_000_000L,
+    ) : Clock {
         override fun currentTimeMillis(): Long = nowMs
 
         override fun uptimeMillis(): Long = nowMs

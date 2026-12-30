@@ -200,12 +200,14 @@ class KeywordMatcher(
         val afterText = text.substring(safeEnd)
 
         val wordsBefore =
-            beforeText.split(WHITESPACE_REGEX)
+            beforeText
+                .split(WHITESPACE_REGEX)
                 .filter { it.isNotBlank() }
                 .takeLast(CONTEXT_WORD_WINDOW)
                 .joinToString(" ")
         val wordsAfter =
-            afterText.split(WHITESPACE_REGEX)
+            afterText
+                .split(WHITESPACE_REGEX)
                 .filter { it.isNotBlank() }
                 .take(CONTEXT_WORD_WINDOW)
                 .joinToString(" ")

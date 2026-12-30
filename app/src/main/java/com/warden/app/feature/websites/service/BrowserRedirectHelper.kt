@@ -2,8 +2,8 @@ package com.warden.app.feature.websites.service
 
 import android.content.Context
 import android.content.Intent
-import android.net.Uri
 import android.provider.Browser
+import androidx.core.net.toUri
 
 /**
  * Builds an in-browser redirect [Intent] that loads Warden's local loopback block page directly
@@ -22,7 +22,7 @@ object BrowserRedirectHelper {
     ): Intent? {
         if (sourcePackage.isBlank() || blockPageUrl.isBlank()) return null
         val intent =
-            Intent(Intent.ACTION_VIEW, Uri.parse(blockPageUrl)).apply {
+            Intent(Intent.ACTION_VIEW, blockPageUrl.toUri()).apply {
                 setPackage(sourcePackage)
                 addCategory(Intent.CATEGORY_BROWSABLE)
                 putExtra(Browser.EXTRA_APPLICATION_ID, context.packageName)

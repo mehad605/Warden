@@ -3,16 +3,12 @@ package com.warden.app.feature.blocker.service
 import android.animation.Animator
 import android.animation.AnimatorListenerAdapter
 import android.content.Context
-import android.graphics.PixelFormat
-import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.os.PowerManager
 import android.view.ContextThemeWrapper
-import android.view.Gravity
 import android.view.LayoutInflater
 import android.view.View
-import android.view.WindowInsets
 import android.view.WindowManager
 import android.view.animation.AccelerateInterpolator
 import android.view.animation.DecelerateInterpolator
@@ -61,12 +57,7 @@ class BlockAlertPresenter(
         mainHandler.post {
             if (isShutDown || dismissEpoch.get() != epochAtCall || !isDisplayInteractive()) return@post
             val copy = parseMessage(message)
-            if (showOverlay(copy)) {
-                fallbackToast?.cancel()
-                fallbackToast = null
-            } else {
-                showFallbackToast(message)
-            }
+            if (showOverlay(copy)) cancelFallbackToast() else showFallbackToast(message)
         }
     }
 
@@ -74,8 +65,7 @@ class BlockAlertPresenter(
     fun dismiss() {
         runOnMain {
             mainHandler.removeCallbacks(autoDismissRunnable)
-            fallbackToast?.cancel()
-            fallbackToast = null
+            cancelFallbackToast()
             animateOutAndDetach()
         }
     }
@@ -97,11 +87,15 @@ class BlockAlertPresenter(
         if (Looper.myLooper() == mainHandler.looper) action() else mainHandler.post(action)
     }
 
+    private fun cancelFallbackToast() {
+        fallbackToast?.cancel()
+        fallbackToast = null
+    }
+
     private fun clearTimersAndDetachImmediately() {
         mainHandler.removeCallbacks(autoDismissRunnable)
         mainHandler.removeCallbacks(forceDetachRunnable)
-        fallbackToast?.cancel()
-        fallbackToast = null
+        cancelFallbackToast()
         detachAllOverlaysImmediately()
     }
 
@@ -113,7 +107,10 @@ class BlockAlertPresenter(
         val existing = overlayBinding
         if (existing != null && trackedOverlayViews.contains(existing.root)) {
             overlayGeneration++
-            existing.root.animate().setListener(null).cancel()
+            existing.root
+                .animate()
+                .setListener(null)
+                .cancel()
             bindVisibleState(existing, copy)
             existing.root.alpha = 1f
             existing.root.translationY = 0f
@@ -121,9 +118,7 @@ class BlockAlertPresenter(
             return true
         }
         detachAllOverlaysImmediately()
-
-        val themedContext = ContextThemeWrapper(context, R.style.Theme_BlockWords)
-        val banner = ViewBlockAlertBannerBinding.inflate(LayoutInflater.from(themedContext))
+        val banner = ViewBlockAlertBannerBinding.inflate(LayoutInflater.from(ContextThemeWrapper(context, R.style.Theme_BlockWords)))
         bindVisibleState(banner, copy)
         banner.root.alpha = 0f
         banner.root.translationY = SLIDE_OFFSET_DP * context.resources.displayMetrics.density
@@ -135,13 +130,19 @@ class BlockAlertPresenter(
         banner: ViewBlockAlertBannerBinding,
     ): Boolean =
         try {
-            windowManager.addView(banner.root, buildLayoutParams(windowManager))
+            windowManager.addView(banner.root, BlockAlertOverlayLayout.buildLayoutParams(context, windowManager))
             overlayGeneration++
             trackedOverlayViews.add(banner.root)
             overlayBinding = banner
             banner.root.addOnAttachStateChangeListener(createDetachCleanupListener())
-            banner.root.animate().setListener(null).alpha(1f).translationY(0f)
-                .setDuration(ENTER_ANIM_MS).setInterpolator(DecelerateInterpolator()).start()
+            banner.root
+                .animate()
+                .setListener(null)
+                .alpha(1f)
+                .translationY(0f)
+                .setDuration(ENTER_ANIM_MS)
+                .setInterpolator(DecelerateInterpolator())
+                .start()
             scheduleAutoDismiss()
             true
         } catch (_: WindowManager.BadTokenException) {
@@ -171,31 +172,6 @@ class BlockAlertPresenter(
         banner.root.setOnClickListener { dismiss() }
     }
 
-    private fun buildLayoutParams(windowManager: WindowManager): WindowManager.LayoutParams =
-        WindowManager.LayoutParams(
-            WindowManager.LayoutParams.MATCH_PARENT,
-            WindowManager.LayoutParams.WRAP_CONTENT,
-            WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
-            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
-                WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or
-                WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
-            PixelFormat.TRANSLUCENT,
-        ).apply {
-            gravity = Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL
-            y = resolveBottomOffsetPx(windowManager)
-        }
-
-    private fun resolveBottomOffsetPx(windowManager: WindowManager): Int {
-        val density = context.resources.displayMetrics.density
-        val navBarPx =
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-                windowManager.currentWindowMetrics.windowInsets.getInsets(WindowInsets.Type.navigationBars()).bottom
-            } else {
-                (DEFAULT_NAV_BAR_DP * density).toInt()
-            }
-        return navBarPx + (BOTTOM_EXTRA_MARGIN_DP * density).toInt()
-    }
-
     private fun scheduleAutoDismiss() {
         mainHandler.removeCallbacks(autoDismissRunnable)
         mainHandler.postDelayed(autoDismissRunnable, displayDurationMs)
@@ -215,21 +191,25 @@ class BlockAlertPresenter(
         }
         isAnimatingOut = true
         val dismissGen = ++overlayGeneration
-        banner.root.animate().setListener(null).cancel()
+        banner.root
+            .animate()
+            .setListener(null)
+            .cancel()
         mainHandler.removeCallbacks(forceDetachRunnable)
         mainHandler.postDelayed(forceDetachRunnable, EXIT_ANIM_MS + FORCE_DETACH_GRACE_MS)
-        banner.root.animate()
+        val exitListener =
+            object : AnimatorListenerAdapter() {
+                override fun onAnimationEnd(animation: Animator) = finishIfCurrent(banner, dismissGen)
+
+                override fun onAnimationCancel(animation: Animator) = finishIfCurrent(banner, dismissGen)
+            }
+        banner.root
+            .animate()
             .alpha(0f)
             .translationY(SLIDE_EXIT_DP * context.resources.displayMetrics.density)
             .setDuration(EXIT_ANIM_MS)
             .setInterpolator(AccelerateInterpolator())
-            .setListener(
-                object : AnimatorListenerAdapter() {
-                    override fun onAnimationEnd(animation: Animator) = finishIfCurrent(banner, dismissGen)
-
-                    override fun onAnimationCancel(animation: Animator) = finishIfCurrent(banner, dismissGen)
-                },
-            )
+            .setListener(exitListener)
             .start()
     }
 
@@ -264,9 +244,7 @@ class BlockAlertPresenter(
         try {
             windowManager?.removeViewImmediate(view)
         } catch (_: IllegalArgumentException) {
-            // Already detached.
         } catch (_: IllegalStateException) {
-            // Token invalidated.
         }
     }
 
@@ -285,12 +263,10 @@ class BlockAlertPresenter(
         private const val FORCE_DETACH_GRACE_MS = 120L
         private const val SLIDE_OFFSET_DP = 28f
         private const val SLIDE_EXIT_DP = 20f
-        private const val DEFAULT_NAV_BAR_DP = 48
-        private const val BOTTOM_EXTRA_MARGIN_DP = 16
 
         private fun defaultIsInteractive(context: Context): Boolean {
-            val powerManager = context.getSystemService(Context.POWER_SERVICE) as? PowerManager ?: return true
-            return powerManager.isInteractive
+            val pm = context.getSystemService(Context.POWER_SERVICE) as? PowerManager
+            return pm?.isInteractive ?: true
         }
     }
 }

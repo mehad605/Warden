@@ -6,7 +6,7 @@ This document is the technical entry point for engineers building, testing, exte
 
 ## Technical Highlights
 
-- **Single `:app` Android module** (`minSdk = 26`, `targetSdk = 34`, `compileSdk = 34`, JDK 17, Kotlin 1.9.24, AGP 8.7.2, Gradle 8.10.2).
+- **Single `:app` Android module** (`minSdk = 26`, `targetSdk = 34`, `compileSdk = 36`, JDK 17, AGP 9.5.3 with built-in Kotlin, Gradle 9.9.2).
 - **Zero heavy runtime SDKs or native `.so` libraries:** Only 6 direct AndroidX/Material dependencies (see [docs/DEPENDENCIES.md](docs/DEPENDENCIES.md)). Settings use single-process `AtomicFile` + `org.json` (`JsonSettingsRepository`); Gemini calls use platform `HttpURLConnection` + `org.json` (`HttpGeminiGatekeeperClient`).
 - **Layered package-by-feature architecture** with automated boundary enforcement (`ArchitectureRulesTest`):
   - `core/{data,di,platform}` — `SettingsRepository`, lazy manual `AppContainer` + `AppContainerProvider`, `Clock`, rotating `CrashLogger` (128 KiB cap), `DeviceAdminController`, `AccessibilityPermissionChecker`, `InstalledAppsProvider` (`LruCache(64)`).

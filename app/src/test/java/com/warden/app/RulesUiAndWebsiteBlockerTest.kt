@@ -53,7 +53,8 @@ class RulesUiAndWebsiteBlockerTest {
     @Before
     fun setUp() {
         app = ApplicationProvider.getApplicationContext()
-        app.getSharedPreferences("app_prefs", Context.MODE_PRIVATE)
+        app
+            .getSharedPreferences("app_prefs", Context.MODE_PRIVATE)
             .edit()
             .putBoolean("agreed_to_terms", true)
             .putInt("legal_consent_version", FragmentActivity.CURRENT_LEGAL_VERSION)

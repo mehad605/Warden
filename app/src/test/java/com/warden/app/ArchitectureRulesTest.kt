@@ -20,11 +20,17 @@ class ArchitectureRulesTest {
             File("app/src/main/java/com/warden/app"),
         ).first { it.isDirectory }
 
-    private fun allMainKotlinFiles(): List<File> = mainSrcDir.walkTopDown().filter { it.isFile && it.extension == "kt" }.sorted().toList()
+    private fun allMainKotlinFiles(): List<File> =
+        mainSrcDir
+            .walkTopDown()
+            .filter { it.isFile && it.extension == "kt" }
+            .sorted()
+            .toList()
 
     private fun packageOf(file: File): String =
         file.useLines { lines ->
-            lines.firstOrNull { it.startsWith("package ") }
+            lines
+                .firstOrNull { it.startsWith("package ") }
                 ?.removePrefix("package ")
                 ?.trim()
                 .orEmpty()
@@ -32,7 +38,8 @@ class ArchitectureRulesTest {
 
     private fun importsOf(file: File): List<String> =
         file.useLines { lines ->
-            lines.filter { it.startsWith("import ") }
+            lines
+                .filter { it.startsWith("import ") }
                 .map { it.removePrefix("import ").trim() }
                 .toList()
         }
@@ -68,8 +75,7 @@ class ArchitectureRulesTest {
                 .filter {
                     val pkg = packageOf(it)
                     pkg.endsWith(".data") || pkg.endsWith(".data.models")
-                }
-                .flatMap { file ->
+                }.flatMap { file ->
                     val pkg = packageOf(file)
                     importsOf(file)
                         .filter { it.contains(".ui.") || it.contains(".service.") || it.contains(".services.") }

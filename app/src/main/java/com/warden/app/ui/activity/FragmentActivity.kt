@@ -4,6 +4,7 @@ import android.content.Context
 import android.os.Bundle
 import androidx.activity.enableEdgeToEdge
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.content.edit
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.lifecycle.lifecycleScope
@@ -63,11 +64,10 @@ class FragmentActivity : AppCompatActivity() {
             context = this,
             onAccepted = {
                 lifecycleScope.launch(Dispatchers.IO) {
-                    getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-                        .edit()
-                        .putBoolean(KEY_AGREED_TO_TERMS, true)
-                        .putInt(KEY_LEGAL_VERSION, CURRENT_LEGAL_VERSION)
-                        .apply()
+                    getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit {
+                        putBoolean(KEY_AGREED_TO_TERMS, true)
+                        putInt(KEY_LEGAL_VERSION, CURRENT_LEGAL_VERSION)
+                    }
                 }
                 if (shouldMountFresh) mountMainFragment(showOnboarding = showOnboardingOnAccept)
             },
@@ -76,7 +76,8 @@ class FragmentActivity : AppCompatActivity() {
     }
 
     private fun mountMainFragment(showOnboarding: Boolean = false) {
-        supportFragmentManager.beginTransaction()
+        supportFragmentManager
+            .beginTransaction()
             .replace(R.id.fragment_holder, KeywordBlockerFragment.newInstance(showOnboarding))
             .commit()
     }

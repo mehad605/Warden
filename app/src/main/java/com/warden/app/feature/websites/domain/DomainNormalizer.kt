@@ -7,10 +7,14 @@ import java.util.Locale
 /** Validation outcome for a user-supplied URL or domain string. */
 sealed class DomainValidationResult {
     /** Input parsed into a clean normalized [domain]. */
-    data class Valid(val domain: String) : DomainValidationResult()
+    data class Valid(
+        val domain: String,
+    ) : DomainValidationResult()
 
     /** Input was rejected with a user-readable [reason]. */
-    data class Invalid(val reason: String) : DomainValidationResult()
+    data class Invalid(
+        val reason: String,
+    ) : DomainValidationResult()
 }
 
 /**

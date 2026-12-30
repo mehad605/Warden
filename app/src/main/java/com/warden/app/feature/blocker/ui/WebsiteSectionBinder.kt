@@ -148,7 +148,10 @@ class WebsiteSectionBinder(
     private fun submitDomainInput() {
         val profileId = selectedProfileId ?: return
         val rules = binding.tabRules
-        val raw = rules.etDomainInput.text?.toString().orEmpty()
+        val raw =
+            rules.etDomainInput.text
+                ?.toString()
+                .orEmpty()
         when (val result = DomainNormalizer.validateUserInput(raw)) {
             is DomainValidationResult.Invalid -> rules.tilAddDomain.error = result.reason
             is DomainValidationResult.Valid -> {
@@ -186,6 +189,8 @@ class WebsiteSectionBinder(
             }
     }
 
-    private fun currentSelectedProfile(): WebsiteBlockProfile? =
-        selectedProfileId?.let { id -> latestConfig.effectiveProfiles().firstOrNull { it.id == id } }
+    private fun currentSelectedProfile(): WebsiteBlockProfile? {
+        val id = selectedProfileId ?: return null
+        return latestConfig.effectiveProfiles().firstOrNull { it.id == id }
+    }
 }

@@ -19,10 +19,14 @@ sealed class TermValidationResult {
     data object Empty : TermValidationResult()
 
     /** Input exceeded [maxLength] characters after trimming/collapsing whitespace. */
-    data class TooLong(val maxLength: Int) : TermValidationResult()
+    data class TooLong(
+        val maxLength: Int,
+    ) : TermValidationResult()
 
     /** Input passed validation and produced [value]. */
-    data class Valid(val value: NormalizedKeyword) : TermValidationResult()
+    data class Valid(
+        val value: NormalizedKeyword,
+    ) : TermValidationResult()
 }
 
 /**

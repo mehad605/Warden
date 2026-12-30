@@ -9,8 +9,8 @@ Thank you for contributing to Warden. This guide explains local setup, code styl
 | Tool | Version |
 |---|---|
 | JDK | 17 (Temurin recommended; JDK 21 also supported) |
-| Android SDK | `compileSdk = 34`, `minSdk = 26`, Build-Tools 34/35 |
-| Gradle | Handled automatically by `./gradlew` (`8.10.2`) |
+| Android SDK | `compileSdk = 36`, `targetSdk = 34`, `minSdk = 26`, Build-Tools 36 |
+| Gradle | Handled automatically by `./gradlew` (`9.9.2`) |
 
 ---
 

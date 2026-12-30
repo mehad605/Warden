@@ -5,7 +5,9 @@ package com.warden.app.data.models
  *
  * @property wireValue Stable JSON representation persisted in `settings.json`.
  */
-enum class MatchMode(val wireValue: String) {
+enum class MatchMode(
+    val wireValue: String,
+) {
     /** Matches only as a whole word or whole phrase bounded by non-letters/digits. */
     EXACT("exact"),
 

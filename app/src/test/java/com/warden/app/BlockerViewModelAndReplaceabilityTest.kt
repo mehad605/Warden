@@ -37,7 +37,9 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [30])
 class BlockerViewModelAndReplaceabilityTest {
-    private class InMemorySettingsRepository(initial: Settings = Settings()) : SettingsRepository {
+    private class InMemorySettingsRepository(
+        initial: Settings = Settings(),
+    ) : SettingsRepository {
         private val state = MutableStateFlow(initial)
         override val settings: StateFlow<Settings> = state.asStateFlow()
 
@@ -47,8 +49,10 @@ class BlockerViewModelAndReplaceabilityTest {
             return next
         }
 
-        override suspend fun exportJson(includePassword: Boolean): String =
-            SettingsJsonCodec.encode(SettingsJsonCodec.prepareForExport(state.value, includePassword))
+        override suspend fun exportJson(includePassword: Boolean): String {
+            val payload = SettingsJsonCodec.prepareForExport(state.value, includePassword)
+            return SettingsJsonCodec.encode(payload)
+        }
 
         override suspend fun importJson(json: String): Boolean {
             val parsed = SettingsJsonCodec.decodeOrNull(json) ?: return false
@@ -57,7 +61,9 @@ class BlockerViewModelAndReplaceabilityTest {
         }
     }
 
-    private class MutableClock(var nowMs: Long = 1_000_000L) : Clock {
+    private class MutableClock(
+        var nowMs: Long = 1_000_000L,
+    ) : Clock {
         override fun currentTimeMillis(): Long = nowMs
 
         override fun uptimeMillis(): Long = nowMs
@@ -101,8 +107,14 @@ class BlockerViewModelAndReplaceabilityTest {
             viewModel.dispatch(BlockerAction.RemoveWhitelistedKeyword("basketball shorts"))
             advanceUntilIdle()
 
-            assertTrue(viewModel.settings.value.keywordBlockerConfig.blockedKeywords.isEmpty())
-            assertTrue(viewModel.settings.value.keywordBlockerConfig.whitelistedKeywords.isEmpty())
+            assertTrue(
+                viewModel.settings.value.keywordBlockerConfig.blockedKeywords
+                    .isEmpty(),
+            )
+            assertTrue(
+                viewModel.settings.value.keywordBlockerConfig.whitelistedKeywords
+                    .isEmpty(),
+            )
         }
 
     @Test
@@ -133,7 +145,9 @@ class BlockerViewModelAndReplaceabilityTest {
             viewModel.dispatch(AddDomainToProfile("custom_news", "https://www.example.com/feed"))
             advanceUntilIdle()
 
-            val profiles = viewModel.settings.value.websiteBlockerConfig.effectiveProfiles()
+            val profiles =
+                viewModel.settings.value.websiteBlockerConfig
+                    .effectiveProfiles()
             assertEquals(2, profiles.size)
             assertTrue(profiles.all { it.isEnabled })
             assertEquals(listOf("example.com"), profiles[1].domains)

@@ -5,7 +5,6 @@ import java.util.Properties
 
 plugins {
     alias(libs.plugins.android.application)
-    alias(libs.plugins.kotlin.android)
     alias(libs.plugins.detekt)
     alias(libs.plugins.ktlint)
 }
@@ -36,9 +35,13 @@ val derivedVersionCode: Int =
 val resolvedVersionCode: Int =
     (project.findProperty("VERSION_CODE") as? String)?.toIntOrNull() ?: derivedVersionCode
 
+base {
+    archivesName.set("Warden")
+}
+
 android {
     namespace = "com.warden.app"
-    compileSdk = 34
+    compileSdk = 36
 
     lint {
         lintConfig = file("lint.xml")
@@ -55,7 +58,10 @@ android {
         versionCode = resolvedVersionCode
         versionName = resolvedVersionName
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
-        resourceConfigurations += listOf("en")
+    }
+
+    androidResources {
+        localeFilters += listOf("en")
     }
 
     splits {
@@ -82,16 +88,6 @@ android {
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro",
             )
-
-            applicationVariants.all {
-                val variant = this
-                variant.outputs
-                    .map { it as com.android.build.gradle.internal.api.BaseVariantOutputImpl }
-                    .forEach { output ->
-                        val outputFileName = "Warden-${variant.name}.apk"
-                        output.outputFileName = outputFileName
-                    }
-            }
         }
     }
     packaging {
@@ -113,9 +109,6 @@ android {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
-    kotlinOptions {
-        jvmTarget = "17"
-    }
     buildFeatures {
         viewBinding = true
         buildConfig = true
@@ -127,6 +120,10 @@ android {
             isReturnDefaultValues = true
         }
     }
+}
+
+kotlin {
+    jvmToolchain(17)
 }
 
 dependencies {
@@ -168,12 +165,13 @@ tasks.register("generateReleaseSbom") {
 
     doLast {
         val components =
-            configurations.getByName("releaseRuntimeClasspath").incoming.resolutionResult.allComponents
+            configurations
+                .getByName("releaseRuntimeClasspath")
+                .incoming.resolutionResult.allComponents
                 .mapNotNull { result: ResolvedComponentResult ->
                     val id = result.id as? ModuleComponentIdentifier ?: return@mapNotNull null
                     Triple(id.group, id.module, id.version)
-                }
-                .distinct()
+                }.distinct()
                 .sortedWith(compareBy({ it.first }, { it.second }, { it.third }))
 
         fun esc(value: String): String = value.replace("\\", "\\\\").replace("\"", "\\\"")
@@ -222,19 +220,19 @@ androidComponents {
             dependsOn("install$variantName")
 
             doLast {
-                val adbPath = sdkComponents.adb.get().asFile.absolutePath
+                val adbPath =
+                    sdkComponents.adb
+                        .get()
+                        .asFile.absolutePath
                 val appId = "com.warden.app"
                 Thread.sleep(2000)
-                // Grant Accessibility Permission
-                exec {
-                    val combinedServices = "$appId/$appId.services.WardenService"
-
-                    commandLine(adbPath, "shell", "settings", "put", "secure", "enabled_accessibility_services", combinedServices)
-                }
-
-                // Launch MainActivity
-                exec {
-                    commandLine(adbPath, "shell", "am", "start", "-n", "$appId/$appId.ui.activity.FragmentActivity")
+                val combinedServices = "$appId/$appId.services.WardenService"
+                listOf(
+                    listOf(adbPath, "shell", "settings", "put", "secure", "enabled_accessibility_services", combinedServices),
+                    listOf(adbPath, "shell", "am", "start", "-n", "$appId/$appId.ui.activity.FragmentActivity"),
+                ).forEach { cmd ->
+                    val exit = ProcessBuilder(cmd).inheritIO().start().waitFor()
+                    if (exit != 0) error("Command failed with exit code $exit: ${cmd.joinToString(" ")}")
                 }
             }
         }

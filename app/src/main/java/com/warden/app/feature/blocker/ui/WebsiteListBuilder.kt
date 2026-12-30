@@ -85,8 +85,7 @@ internal object WebsiteListBuilder {
                     badgeKind = RuleBadgeKind.USER,
                     actionKind = RuleActionKind.NONE,
                 )
-            }
-            .sortedWith { a, b -> compareBucketAndLabel(a.label, b.label) }
+            }.sortedWith { a, b -> compareBucketAndLabel(a.label, b.label) }
     }
 
     private fun buildBuiltinSpecs(

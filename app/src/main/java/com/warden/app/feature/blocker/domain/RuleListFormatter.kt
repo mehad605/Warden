@@ -93,8 +93,7 @@ object RuleListFormatter {
             .sortedWith { a, b ->
                 val cmp = a.second.compareTo(b.second)
                 if (cmp != 0) cmp else a.first.label.compareTo(b.first.label)
-            }
-            .map { it.first }
+            }.map { it.first }
     }
 
     private fun groupSorted(sorted: List<RuleItemSpec>): GroupedRuleList {

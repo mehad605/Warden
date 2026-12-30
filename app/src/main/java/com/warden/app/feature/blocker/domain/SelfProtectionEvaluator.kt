@@ -75,7 +75,9 @@ object SelfProtectionEvaluator {
             }
 
     private fun hasDeactivateAction(lowerTexts: List<String>): Boolean =
-        lowerTexts.any { it.contains("deactivate") || it.contains("de-activate") }
+        lowerTexts.any { text ->
+            text.contains("deactivate") || text.contains("de-activate")
+        }
 
     private fun hasUninstallOrStopAction(lowerTexts: List<String>): Boolean =
         lowerTexts.any {

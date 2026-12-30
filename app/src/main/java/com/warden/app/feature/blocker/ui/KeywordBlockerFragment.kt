@@ -28,6 +28,7 @@ import kotlinx.coroutines.launch
  * [BlockerViewModel], [DashboardControllers], and [OnboardingSpotlightController].
  */
 class KeywordBlockerFragment : Fragment() {
+    @Suppress("ktlint:standard:backing-property-naming")
     private var _binding: FragmentKeywordBlockerBinding? = null
     private val binding get() = requireNotNull(_binding)
 

@@ -45,6 +45,26 @@ class BlockerCoordinator(
         engine.updateBuiltinDomains(domains)
     }
 
+    /** Returns `true` if at least one active rule currently requires content-change events. */
+    fun hasContentScanRules(): Boolean = engine.hasContentScanRules
+
+    /**
+     * Fast pre-filter called before copying an [AccessibilityEvent] or waking the worker coroutine.
+     *
+     * Always accepts `TYPE_WINDOW_STATE_CHANGED`; for `TYPE_WINDOW_CONTENT_CHANGED`, skips packages
+     * that are neither inspected by self-protection nor eligible for keyword/website scanning.
+     */
+    fun shouldAcceptEvent(
+        eventType: Int,
+        eventPackage: String,
+    ): Boolean {
+        if (eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) return true
+        if (eventType != AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED) return false
+        return eventPackage.isEmpty() ||
+            engine.shouldInspectSelfProtection(eventPackage) ||
+            engine.shouldScanPackage(eventPackage)
+    }
+
     /** Processes one accessibility event using at most one `rootInActiveWindow` IPC call. */
     fun onAccessibilityEvent(event: AccessibilityEvent?) {
         if (event == null || (event.eventType and TARGET_EVENTS_MASK) == 0) return

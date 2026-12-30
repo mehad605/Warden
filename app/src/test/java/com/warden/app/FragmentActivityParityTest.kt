@@ -33,7 +33,11 @@ class FragmentActivityParityTest {
     @Before
     fun setUp() {
         app = ApplicationProvider.getApplicationContext()
-        app.getSharedPreferences("app_prefs", Context.MODE_PRIVATE).edit().clear().commit()
+        app
+            .getSharedPreferences("app_prefs", Context.MODE_PRIVATE)
+            .edit()
+            .clear()
+            .commit()
     }
 
     private fun awaitMainLooper(waitMs: Long = 100L) {
@@ -90,7 +94,8 @@ class FragmentActivityParityTest {
 
     @Test
     fun c1_returningUserWithCurrentLegalVersionSkipsDialogAndMountsDashboardDirectly() {
-        app.getSharedPreferences("app_prefs", Context.MODE_PRIVATE)
+        app
+            .getSharedPreferences("app_prefs", Context.MODE_PRIVATE)
             .edit()
             .putBoolean("agreed_to_terms", true)
             .putInt("legal_consent_version", FragmentActivity.CURRENT_LEGAL_VERSION)
